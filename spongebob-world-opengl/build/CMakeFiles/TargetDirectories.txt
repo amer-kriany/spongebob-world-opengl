@@ -1,3 +1,0 @@
-/home/amer/spongebob-world-opengl/spongebob-world-opengl/build/CMakeFiles/app.dir
-/home/amer/spongebob-world-opengl/spongebob-world-opengl/build/CMakeFiles/edit_cache.dir
-/home/amer/spongebob-world-opengl/spongebob-world-opengl/build/CMakeFiles/rebuild_cache.dir
