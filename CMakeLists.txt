@@ -9,4 +9,5 @@ file(GLOB_RECURSE SOURCES CONFIGURE_DEPENDS src/*.cpp)
 
 add_executable(app ${SOURCES} src/glad.c)
 target_include_directories(app PRIVATE include src)
+target_compile_definitions(app PRIVATE ROOT="${CMAKE_SOURCE_DIR}/")
 target_link_libraries(app glfw OpenGL::GL ${CMAKE_DL_LIBS})

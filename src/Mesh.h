@@ -1,0 +1,52 @@
+#pragma once
+#include <glad/glad.h>
+#include <glm/glm.hpp>
+#include <cmath>
+#include <vector>
+
+// a list of triangles stored on the GPU
+class Mesh {
+public:
+    Mesh(const std::vector<glm::vec3>& points) : count(points.size()) {
+        GLuint vbo;
+        glGenVertexArrays(1, &vao);
+        glGenBuffers(1, &vbo);
+        glBindVertexArray(vao);
+        glBindBuffer(GL_ARRAY_BUFFER, vbo);
+        glBufferData(GL_ARRAY_BUFFER, count * sizeof(glm::vec3), points.data(), GL_STATIC_DRAW);
+        glVertexAttribPointer(0, 3, GL_FLOAT, GL_FALSE, sizeof(glm::vec3), nullptr);
+        glEnableVertexAttribArray(0);
+    }
+
+    void draw() const {
+        glBindVertexArray(vao);
+        glDrawArrays(GL_TRIANGLES, 0, count);
+    }
+
+private:
+    GLuint vao;
+    GLsizei count;
+};
+
+// bumpy ground, also reused for the water
+inline Mesh makeGrid() {
+    auto point = [](int x, int z) {
+        return glm::vec3(x, 0.6f * std::sin(x * 0.3f) * std::cos(z * 0.25f), z);
+    };
+    std::vector<glm::vec3> p;
+    for (int x = -50; x < 50; x++)
+        for (int z = -50; z < 50; z++)
+            p.insert(p.end(), {point(x, z), point(x, z + 1), point(x + 1, z),
+                               point(x + 1, z), point(x, z + 1), point(x + 1, z + 1)});
+    return Mesh(p);
+}
+
+// 1x1x1 box
+inline Mesh makeCube() {
+    int order[] = {0,1,3, 0,3,2, 4,6,7, 4,7,5, 0,2,6, 0,6,4,
+                   1,5,7, 1,7,3, 0,4,5, 0,5,1, 2,3,7, 2,7,6};
+    std::vector<glm::vec3> p;
+    for (int i : order)
+        p.push_back({(i & 1) - 0.5f, ((i >> 1) & 1) - 0.5f, ((i >> 2) & 1) - 0.5f});
+    return Mesh(p);
+}
