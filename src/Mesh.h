@@ -50,3 +50,17 @@ inline Mesh makeCube() {
         p.push_back({(i & 1) - 0.5f, ((i >> 1) & 1) - 0.5f, ((i >> 2) & 1) - 0.5f});
     return Mesh(p);
 }
+
+// ball with diameter 1 (stretch it to make other shapes)
+inline Mesh makeSphere() {
+    auto point = [](int i, int j) {
+        float a = i * 3.14159f / 16, b = j * 3.14159f / 16;
+        return 0.5f * glm::vec3(std::sin(a) * std::cos(b), std::cos(a), std::sin(a) * std::sin(b));
+    };
+    std::vector<glm::vec3> p;
+    for (int i = 0; i < 16; i++)
+        for (int j = 0; j < 32; j++)
+            p.insert(p.end(), {point(i, j), point(i + 1, j), point(i, j + 1),
+                               point(i, j + 1), point(i + 1, j), point(i + 1, j + 1)});
+    return Mesh(p);
+}
