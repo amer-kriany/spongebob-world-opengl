@@ -12,7 +12,7 @@
 
 # =============================================================================
 # Project: SpongeBobWorld
-# Configurations: 
+# Configurations: Debug
 # =============================================================================
 
 #############################################
@@ -20,6 +20,11 @@
 
 ninja_required_version = 1.8
 
+
+#############################################
+# Set configuration variable for custom commands.
+
+CONFIGURATION = Debug
 # =============================================================================
 # Include auxiliary files.
 
@@ -44,17 +49,18 @@ cmake_ninja_workdir = /home/amer/spongebob-world-opengl/build/
 
 build cmake_object_order_depends_target_app: phony || CMakeFiles/app.dir
 
-build CMakeFiles/app.dir/src/main.cpp.o: CXX_COMPILER__app_unscanned_ /home/amer/spongebob-world-opengl/src/main.cpp || cmake_object_order_depends_target_app
+build CMakeFiles/app.dir/src/main.cpp.o: CXX_COMPILER__app_unscanned_Debug /home/amer/spongebob-world-opengl/src/main.cpp || cmake_object_order_depends_target_app
   DEFINES = -DROOT=\"/home/amer/spongebob-world-opengl/\"
   DEP_FILE = CMakeFiles/app.dir/src/main.cpp.o.d
-  FLAGS = -std=gnu++17
+  FLAGS = -g -std=gnu++17
   INCLUDES = -I/home/amer/spongebob-world-opengl/include -I/home/amer/spongebob-world-opengl/src
   OBJECT_DIR = CMakeFiles/app.dir
   OBJECT_FILE_DIR = CMakeFiles/app.dir/src
 
-build CMakeFiles/app.dir/src/glad.c.o: C_COMPILER__app_unscanned_ /home/amer/spongebob-world-opengl/src/glad.c || cmake_object_order_depends_target_app
+build CMakeFiles/app.dir/src/glad.c.o: C_COMPILER__app_unscanned_Debug /home/amer/spongebob-world-opengl/src/glad.c || cmake_object_order_depends_target_app
   DEFINES = -DROOT=\"/home/amer/spongebob-world-opengl/\"
   DEP_FILE = CMakeFiles/app.dir/src/glad.c.o.d
+  FLAGS = -g
   INCLUDES = -I/home/amer/spongebob-world-opengl/include -I/home/amer/spongebob-world-opengl/src
   OBJECT_DIR = CMakeFiles/app.dir
   OBJECT_FILE_DIR = CMakeFiles/app.dir/src
@@ -67,7 +73,8 @@ build CMakeFiles/app.dir/src/glad.c.o: C_COMPILER__app_unscanned_ /home/amer/spo
 #############################################
 # Link the executable app
 
-build app: CXX_EXECUTABLE_LINKER__app_ CMakeFiles/app.dir/src/main.cpp.o CMakeFiles/app.dir/src/glad.c.o | /usr/lib/x86_64-linux-gnu/libglfw.so.3.3 /usr/lib/x86_64-linux-gnu/libGLX.so /usr/lib/x86_64-linux-gnu/libOpenGL.so
+build app: CXX_EXECUTABLE_LINKER__app_Debug CMakeFiles/app.dir/src/main.cpp.o CMakeFiles/app.dir/src/glad.c.o | /usr/lib/x86_64-linux-gnu/libglfw.so.3.3 /usr/lib/x86_64-linux-gnu/libGLX.so /usr/lib/x86_64-linux-gnu/libOpenGL.so
+  FLAGS = -g
   LINK_LIBRARIES = /usr/lib/x86_64-linux-gnu/libglfw.so.3.3  -ldl  /usr/lib/x86_64-linux-gnu/libGLX.so  /usr/lib/x86_64-linux-gnu/libOpenGL.so
   OBJECT_DIR = CMakeFiles/app.dir
   POST_BUILD = :

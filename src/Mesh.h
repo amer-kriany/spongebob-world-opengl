@@ -64,3 +64,16 @@ inline Mesh makeSphere() {
                                point(i, j + 1), point(i + 1, j), point(i + 1, j + 1)});
     return Mesh(p);
 }
+
+// round pillar, diameter 1, height 1, standing on Y
+inline Mesh makeCylinder() {
+    std::vector<glm::vec3> p;
+    for (int i = 0; i < 16; i++) {
+        float a = i * 6.28318f / 16, b = (i + 1) * 6.28318f / 16;
+        glm::vec3 a0(0.5f * cos(a), -0.5f, 0.5f * sin(a)), a1(0.5f * cos(a), 0.5f, 0.5f * sin(a));
+        glm::vec3 b0(0.5f * cos(b), -0.5f, 0.5f * sin(b)), b1(0.5f * cos(b), 0.5f, 0.5f * sin(b));
+        p.insert(p.end(), {a0, b0, a1, a1, b0, b1});                         // side
+        p.insert(p.end(), {glm::vec3(0, 0.5f, 0), a1, b1});                  // top
+    }
+    return Mesh(p);
+}

@@ -22,6 +22,8 @@ public:
     }
 
     void use() const { glUseProgram(id); }
+    void setInt(const char* name, int i) const { glUniform1i(glGetUniformLocation(id, name), i); }
+    void setArray(const char* name, const glm::vec3* v, int n) const { glUniform3fv(glGetUniformLocation(id, name), n, glm::value_ptr(v[0])); }
     void set(const char* name, float f) const { glUniform1f(glGetUniformLocation(id, name), f); }
 
     void set(const char* name, const glm::mat4& m) const {
