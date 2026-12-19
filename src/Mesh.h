@@ -1,6 +1,7 @@
 #pragma once
 #include <glad/glad.h>
 #include <glm/glm.hpp>
+#include "Terrain.h"
 #include <cmath>
 #include <vector>
 
@@ -28,11 +29,10 @@ private:
     GLsizei count;
 };
 
-// bumpy ground, also reused for the water
-inline Mesh makeGrid() {
-    auto point = [](int x, int z) {
-        return glm::vec3(x, 0.6f * std::sin(x * 0.3f) * std::cos(z * 0.25f), z);
-    };
+// grid of small squares; height(x, z) decides how high each corner is
+template <typename Height>
+Mesh makeGrid(Height height) {
+    auto point = [&](int x, int z) { return glm::vec3(x, height(x, z), z); };
     std::vector<glm::vec3> p;
     for (int x = -50; x < 50; x++)
         for (int z = -50; z < 50; z++)
@@ -40,6 +40,9 @@ inline Mesh makeGrid() {
                                point(x + 1, z), point(x, z + 1), point(x + 1, z + 1)});
     return Mesh(p);
 }
+
+inline Mesh makeGround() { return makeGrid(seabedHeight); }                        // sand
+inline Mesh makeSea()    { return makeGrid([](float, float) { return 0.0f; }); }  // flat water
 
 // 1x1x1 box
 inline Mesh makeCube() {
@@ -52,13 +55,13 @@ inline Mesh makeCube() {
 }
 
 // ball with diameter 1 (stretch it to make other shapes)
-inline Mesh makeSphere() {
+inline Mesh makeSphere(int skipTop = 0) {
     auto point = [](int i, int j) {
         float a = i * 3.14159f / 16, b = j * 3.14159f / 16;
         return 0.5f * glm::vec3(std::sin(a) * std::cos(b), std::cos(a), std::sin(a) * std::sin(b));
     };
     std::vector<glm::vec3> p;
-    for (int i = 0; i < 16; i++)
+    for (int i = skipTop; i < 16; i++)
         for (int j = 0; j < 32; j++)
             p.insert(p.end(), {point(i, j), point(i + 1, j), point(i, j + 1),
                                point(i, j + 1), point(i + 1, j), point(i + 1, j + 1)});
