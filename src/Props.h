@@ -183,7 +183,7 @@ private:
     void buoys(const Painter& p, float time, const std::vector<glm::vec2>& spots) const {
         for (size_t i = 0; i < spots.size(); i++) {
             glm::vec3 body = i % 2 ? red : glm::vec3(1.0f, 0.8f, 0.1f);
-            glm::mat4 m = glm::translate(world, glm::vec3(spots[i].x, 1.5f + 0.15f * std::sin(time * 2 + i), spots[i].y));
+            glm::mat4 m = glm::translate(world, glm::vec3(spots[i].x, LAGOON_Y + 0.3f + 0.15f * std::sin(time * 2 + i), spots[i].y));
             m = glm::rotate(m, 0.08f * std::sin(time * 1.5f + i), glm::vec3(1, 0, 0));   // gentle tilt
 
             p.part(p.ball, m, {0, -0.45f, 0}, {1.2f, 0.8f, 1.2f}, body);     // rounded bottom

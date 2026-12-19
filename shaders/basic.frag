@@ -11,7 +11,7 @@ uniform int useTex;          // 0 = plain color, 1 = use the texture
 uniform vec3 lightPos[3];    // 2 lamp posts + the submarine lamp
 
 const vec3 lightColor[3] = vec3[3](vec3(1.0, 0.9, 0.6), vec3(1.0, 0.9, 0.6), vec3(1.0, 0.8, 0.4));
-const float surfaceY = 12.0;
+uniform float surfaceY;
 
 uniform int glow;           // 1 = draw as pure light (the sun)
 

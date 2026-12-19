@@ -1,6 +1,8 @@
 #include <glad/glad.h>
 #include <GLFW/glfw3.h>
+#include <cmath>
 #include "Camera.h"
+#include "Terrain.h"
 #include "Mesh.h"
 #include "Texture.h"
 #include "Solids.h"
@@ -8,13 +10,24 @@
 #include "Submarine.h"
 #include "Puffer.h"
 #include "ShellBoat.h"
+#include "Ships.h"
 #include "Props.h"
 #include "Buoys.h"
 #include "Dock.h"
-#include "Sun.h"
 #include "Particles.h"
+#include "Sun.h"
+#include "Jellyfish.h"
+
+// angle that turns a boat's front (+x) toward its direction of travel (dx, dz)
+static float heading(float dx, float dz) { return (float)std::atan2(-dz, dx); }
+
+// a place in the world with a direction to face
+static glm::mat4 placeAt(glm::vec3 pos, float angle) {
+    return glm::rotate(glm::translate(glm::mat4(1.0f), pos), angle, glm::vec3(0, 1, 0));
+}
 
 int main() {
+    // ---------- window ----------
     if (!glfwInit()) return 1;
     glfwWindowHint(GLFW_CONTEXT_VERSION_MAJOR, 3);
     glfwWindowHint(GLFW_CONTEXT_VERSION_MINOR, 3);
@@ -29,115 +42,134 @@ int main() {
     glEnable(GL_BLEND);
     glBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA);
 
+    // ---------- things we draw ----------
     Shader shader("shaders/basic.vert", "shaders/basic.frag");
-    Mesh ground = makeGround();
-    Mesh sea = makeSea();
-    Mesh cube = makeCube();
-    Mesh ball = makeSphere();
-    Mesh cyl = makeCylinder();
+    Mesh ground = makeGround(), sea = makeSea(), lagoon = makeLagoonWater();
+    Mesh cube = makeCube(), ball = makeSphere(), cyl = makeCylinder();
+    Texture sand(Texture::SAND), wood(Texture::WOOD);
+
+    Dock dock;
+    Props props;
+    Buoys buoys;
     Submarine sub;
     Puffer puffer;
     ShellBoat shellBoat;
-    Props props;
-    Buoys buoys;
-    Dock dock;
+    CargoShip cargo;
+    Galleon galleon;
+    Jellyfish jellyfish;
+
     Camera camera;
     camera.solids = harborSolids();
-    Texture sand(Texture::SAND), wood(Texture::WOOD);
-    const float surface = 12.0f;
-    float lastTime = glfwGetTime();
+
     float hatch = 0.0f;
+    float lastTime = (float)glfwGetTime();
 
     while (!glfwWindowShouldClose(window)) {
-        float now = glfwGetTime();
+        // ---------- time and input ----------
+        float now = (float)glfwGetTime();
         float dt = now - lastTime;
         lastTime = now;
 
         if (glfwGetKey(window, GLFW_KEY_ESCAPE) == GLFW_PRESS)
             glfwSetWindowShouldClose(window, true);
         camera.update(window, dt);
-        buoys.update(camera.position, dt);
         camera.movers.clear();
-        float target = glfwGetKey(window, GLFW_KEY_E) == GLFW_PRESS ? 100.0f : 0.0f;
+        buoys.update(camera.position, dt);
+
+        float target = glfwGetKey(window, GLFW_KEY_E) == GLFW_PRESS ? 100.0f : 0.0f;   // E opens the hatch
         hatch += (target - hatch) * glm::min(1.0f, 4.0f * dt);
 
+        // ---------- where the boats are right now ----------
+        // every boat sails an oval: center (cx, cz), half-sizes (rx, rz), speed (negative = other way)
+        glm::vec3 fishPos, subPos, shellPos, cargoPos, galleonPos;
+        float fishAng, subAng, shellAng, cargoAng, galleonAng;
+        auto oval = [&](glm::vec3& pos, float& angle, float cx, float cz, float rx, float rz,
+                        float speed, float lift, float phase) {
+            float s = now * speed + phase;
+            pos = glm::vec3(cx + rx * std::cos(s), LAGOON_Y + lift + 0.1f * std::sin(now * 2 + phase), cz + rz * std::sin(s));
+            angle = heading(-rx * std::sin(s) * speed, rz * std::cos(s) * speed);
+        };
+        oval(fishPos,    fishAng,    0, -40,  55,  15,  0.10f,  0.4f, 0);
+        oval(subPos,     subAng,     0, -85,  85,  22,  0.05f,  0.1f, 0);
+        oval(shellPos,   shellAng,   0, -130, 105, 15,  0.04f,  0.3f, 3);
+        oval(cargoPos,   cargoAng,   0, -140, 130, 18,  0.025f, 1.2f, 1);
+        oval(galleonPos, galleonAng, 0, -100, 120, 20, -0.03f,  1.0f, 4);
+
+        glm::mat4 fishPlace    = placeAt(fishPos, fishAng),       subPlace     = placeAt(subPos, subAng);
+        glm::mat4 shellPlace   = placeAt(shellPos, shellAng),     cargoPlace   = placeAt(cargoPos, cargoAng);
+        glm::mat4 galleonPlace = placeAt(galleonPos, galleonAng);
+
+        auto addSolids = [&](const std::vector<Box>& boxes) {
+            camera.movers.insert(camera.movers.end(), boxes.begin(), boxes.end());
+        };
+        addSolids(submarineSolids(subPlace, hatch));
+        addSolids(pufferSolids(fishPlace));
+        addSolids(shellSolids(shellPlace));
+        addSolids(cargoSolids(cargoPlace));
+        addSolids(galleonSolids(galleonPlace));
+
+        // ---------- screen ----------
         int width, height;
         glfwGetFramebufferSize(window, &width, &height);
         if (height == 0) height = 1;
         glViewport(0, 0, width, height);
-        bool under = camera.position.y < 12.0f;
-        glClearColor(under ? 0.10f : 0.30f, under ? 0.45f : 0.50f, under ? 0.65f : 0.65f, 1.0f);
+
+        bool under = camera.position.y < SURFACE;     // inside the ocean, or above it?
+        glClearColor(under ? 0.10f : 0.30f, under ? 0.45f : 0.50f, 0.65f, 1.0f);
         glClear(GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT);
 
-        glm::mat4 projection = glm::perspective(glm::radians(60.0f), float(width) / height, 0.1f, 200.0f);
+        glm::mat4 projection = glm::perspective(glm::radians(60.0f), float(width) / height, 0.3f, 800.0f);
         shader.use();
         shader.set("viewProj", projection * camera.view());
         shader.set("cameraPos", camera.position);
         shader.set("time", now);
+        shader.set("surfaceY", SURFACE);
         shader.setInt("tex", 0);
         shader.setInt("useTex", 0);
         shader.setInt("glow", 0);
-
-        // solid things first
         shader.set("waves", 0.0f);
         shader.set("alpha", 1.0f);
-        shader.set("model", glm::mat4(1.0f));
+
+        glm::vec3 lights[3] = {{-5.5f, 7.2f, 1.0f}, {5.5f, 7.2f, 1.0f}, subPos};
+        shader.setArray("lightPos", lights, 3);
+
+        // ---------- solid things ----------
+        shader.set("model", glm::mat4(1.0f));                    // sand
         shader.set("color", glm::vec3(0.85f, 0.75f, 0.50f));
-        sand.bind(0); shader.setInt("useTex", 1);
+        sand.bind(0);
+        shader.setInt("useTex", 1);
         ground.draw();
 
-        shader.setInt("useTex", 0);
-        // floating ship: sails in a circle and bobs
-        float t = now * 0.2f;
-        glm::vec3 pos(14 * cos(t), 1.3f + 0.1f * sin(now * 2), -28 + 12 * sin(t));
-        glm::vec3 lights[3] = {{-5.5f, 7.2f, 1.0f}, {5.5f, 7.2f, 1.0f}, pos};
-        shader.setArray("lightPos", lights, 3);
-        glm::mat4 place = glm::translate(glm::mat4(1.0f), pos);
-        place = glm::rotate(place, -t - glm::radians(90.0f), glm::vec3(0, 1, 0));
-        sub.draw(shader, cube, ball, cyl, place, now, hatch);
-        { auto s = submarineSolids(place, hatch); camera.movers.insert(camera.movers.end(), s.begin(), s.end()); }
-
-
-        // puffer boat: swims in a flat oval in front of the dock
-        float a = now * 0.3f;
-        glm::mat4 fish = glm::translate(glm::mat4(1.0f), glm::vec3(9 * cos(a), 1.6f + 0.15f * sin(now * 2), -12 + 2 * sin(a)));
-        fish = glm::rotate(fish, static_cast<float>(atan2(-2 * cos(a), -9 * sin(a))), glm::vec3(0, 1, 0));
-        puffer.draw(shader, cube, ball, fish, now);
-        { auto s = pufferSolids(fish); camera.movers.insert(camera.movers.end(), s.begin(), s.end()); }
-
-        // shell ride: big oval, far side of the lagoon
-        float b = now * 0.25f + 3.0f;
-        glm::mat4 shellPos = glm::translate(glm::mat4(1.0f), glm::vec3(20 * cos(b), 1.5f + 0.15f * sin(now * 2), -32 + 6 * sin(b)));
-        shellPos = glm::rotate(shellPos, (float)atan2(-6 * cos(b), -20 * sin(b)), glm::vec3(0, 1, 0));
-        shellBoat.draw(shader, cube, ball, shellPos, now);
-        { auto s = shellSolids(shellPos); camera.movers.insert(camera.movers.end(), s.begin(), s.end()); }
-        props.draw(shader, cube, ball, cyl, now, buoys.pos);
-
-        wood.bind(0); shader.setInt("useTex", 1);
+        wood.bind(0);                                            // dock
         dock.draw(shader, cube);
         shader.setInt("useTex", 0);
 
-        // lagoon: the small sea inside the ocean
-        shader.set("model", glm::scale(glm::translate(glm::mat4(1.0f), glm::vec3(0, 1.2f, -25)), glm::vec3(0.95f, 0.1f, 0.5f)));
-        shader.set("color", camera.position.y < 12.0f ? glm::vec3(0.3f, 0.7f, 0.9f) : glm::vec3(0.08f, 0.35f, 0.55f));
-        shader.set("alpha", camera.position.y < 12.0f ? 0.35f : 0.8f);
-        shader.set("waves", 0.1f);
-        glDepthMask(GL_FALSE);
-        sea.draw();
-        glDepthMask(GL_TRUE);
+        props.draw(shader, cube, ball, cyl, now, buoys.pos);
+        sub.draw(shader, cube, ball, cyl, subPlace, now, hatch);
+        puffer.draw(shader, cube, ball, fishPlace, now);
+        shellBoat.draw(shader, cube, ball, shellPlace, now);
+        cargo.draw(shader, cube, cyl, cargoPlace, now);
+        galleon.draw(shader, cube, cyl, ball, galleonPlace, now);
 
-
-        if (camera.position.y < 12.0f) drawParticles(shader, cube, camera.position, now);
-
+        // ---------- see-through things ----------
+        jellyfish.draw(shader, ball, now);
+        if (under) drawParticles(shader, cube, camera.position, now);
         drawSun(shader, ball, camera.position);
 
-        // see-through water last
-        shader.set("model", glm::translate(glm::mat4(1.0f), glm::vec3(0, surface, 0)));
-        shader.set("color", camera.position.y < 12.0f ? glm::vec3(0.3f, 0.7f, 0.9f) : glm::vec3(0.08f, 0.35f, 0.55f));
-        shader.set("alpha", camera.position.y < 12.0f ? 0.35f : 0.8f);
-        shader.set("waves", 0.4f);
+        glm::vec3 waterColor = under ? glm::vec3(0.3f, 0.7f, 0.9f) : glm::vec3(0.08f, 0.35f, 0.55f);
+        float waterAlpha = under ? 0.35f : 0.8f;
         glDepthMask(GL_FALSE);
+
+        shader.set("model", glm::translate(glm::mat4(1.0f), glm::vec3(0, LAGOON_Y, 0)));   // inner sea
+        shader.set("color", waterColor);
+        shader.set("alpha", waterAlpha);
+        shader.set("waves", 0.04f);
+        lagoon.draw();
+
+        shader.set("model", glm::translate(glm::mat4(1.0f), glm::vec3(0, SURFACE, 0)));    // outer sea
+        shader.set("waves", 0.4f);
         sea.draw();
+
         glDepthMask(GL_TRUE);
 
         glfwSwapBuffers(window);

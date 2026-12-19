@@ -2,6 +2,7 @@
 #include <glm/gtc/matrix_transform.hpp>
 #include "Mesh.h"
 #include "DockFence.h"
+#include "Terrain.h"
 #include "Shader.h"
 
 // U-shaped wooden dock: planks, posts, rope, and a gap for loading
@@ -36,6 +37,12 @@ public:
             }
             glm::vec2 mid = (f.a + f.b) * 0.5f, len = glm::abs(f.b - f.a);
             box({mid.x, 2.8f, mid.y}, {len.x + 0.08f, 0.08f, len.y + 0.08f}, rope);
+        }
+
+        // piles: from the lagoon floor up to the deck
+        for (glm::vec2 p : dockPiles()) {
+            float floorY = seabedHeight(p.x, p.y);
+            box({p.x, (floorY + 2.0f) / 2, p.y}, {0.4f, 2.0f - floorY, 0.4f}, dark);
         }
 
         // gate posts: yellow, so the opening is obvious

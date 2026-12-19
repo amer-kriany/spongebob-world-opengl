@@ -28,6 +28,10 @@ inline std::vector<Box> harborSolids() {
     }
 
 
+    // dock piles
+    for (glm::vec2 p : dockPiles())
+        solids.push_back({{p.x - 0.3f, -8.0f, p.y - 0.3f}, {p.x + 0.3f, 2.0f, p.y + 0.3f}});
+
     return solids;
 }
 
@@ -67,4 +71,27 @@ inline std::vector<Box> shellSolids(const glm::mat4& place) {
         localBox(place, {0, -0.4f, 0},    {4.0f, 0.5f, 1.8f}),   // hull
         localBox(place, {-0.3f, 1.0f, 0}, {4.6f, 2.6f, 2.4f}),   // shell
     };
+}
+
+inline std::vector<Box> cargoSolids(const glm::mat4& place) {
+    return {
+        localBox(place, {0, 0, 0},       {41, 5, 10}),        // hull
+        localBox(place, {22, 0, 0},      {6, 5, 6}),          // bow
+        localBox(place, {-14.5f, 8, 0},  {9, 12, 8.4f}),      // bridge + funnel
+        localBox(place, {6, 5, 0},       {22, 4.6f, 10}),     // containers
+    };
+}
+
+inline std::vector<Box> galleonSolids(const glm::mat4& place) {
+    std::vector<Box> s = {
+        localBox(place, {0, 0, 0},     {26, 4.2f, 7.2f}),     // hull
+        localBox(place, {14, 0, 0},    {4, 4, 4.5f}),         // bow
+        localBox(place, {-10, 4, 0},   {7.4f, 5, 7.4f}),      // stern castle
+    };
+    const float mx[3] = {-5, 3, 10}, mh[3] = {17, 21, 14};
+    for (int i = 0; i < 3; i++) {
+        s.push_back(localBox(place, {mx[i], 2 + mh[i] / 2, 0},          {1, mh[i], 1}));            // mast
+        s.push_back(localBox(place, {mx[i] + 0.7f, 2 + mh[i] * 0.45f, 0}, {1.2f, mh[i] * 0.5f, 8})); // sail
+    }
+    return s;
 }

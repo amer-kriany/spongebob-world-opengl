@@ -20,3 +20,12 @@ inline std::vector<Piece> dockFence() {
         {{-6, -7.5f}, {-6, 1.5f}},
     };
 }
+
+// wooden legs under the dock arms (x, z)
+inline std::vector<glm::vec2> dockPiles() {
+    std::vector<glm::vec2> piles;
+    for (float x : {-5.5f, -3.5f, 3.5f, 5.5f})
+        for (float z : {-7.0f, -4.5f, -2.0f})
+            piles.push_back({x, z});
+    return piles;
+}

@@ -47,7 +47,7 @@ private:
 
     void move(GLFWwindow* window, float dt) {
         auto pressed = [&](int key) { return glfwGetKey(window, key) == GLFW_PRESS; };
-        float step = 8.0f * dt;
+        float step = (pressed(GLFW_KEY_LEFT_SHIFT) ? 40.0f : 8.0f) * dt;
         glm::vec3 right = glm::normalize(glm::cross(front(), glm::vec3(0, 1, 0)));
 
         glm::vec3 delta(0.0f);
@@ -66,7 +66,9 @@ private:
                 if (!blocked(test)) position = test;
             }
         }
-        position.y = glm::max(position.y, glm::max(1.2f, seabedHeight(position.x, position.z) + 0.8f));   // stay above the sand
+        position.x = glm::clamp(position.x, -WORLD + 2.0f, WORLD - 2.0f);
+        position.z = glm::clamp(position.z, -WORLD + 2.0f, WORLD - 2.0f);
+        position.y = glm::max(position.y, seabedHeight(position.x, position.z) + 0.8f);   // stay above the sand
     }
 
     bool inside(const Box& b, glm::vec3 p) const {

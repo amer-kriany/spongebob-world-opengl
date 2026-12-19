@@ -1,9 +1,9 @@
 #pragma once
 #include <glad/glad.h>
 #include <glm/glm.hpp>
-#include "Terrain.h"
 #include <cmath>
 #include <vector>
+#include "Terrain.h"
 
 // a list of triangles stored on the GPU
 class Mesh {
@@ -29,20 +29,32 @@ private:
     GLsizei count;
 };
 
-// grid of small squares; height(x, z) decides how high each corner is
+// grid of squares covering the whole world; height(x, z) decides how high each corner is
 template <typename Height>
-Mesh makeGrid(Height height) {
-    auto point = [&](int x, int z) { return glm::vec3(x, height(x, z), z); };
+Mesh makeGrid(Height height, float cell) {
+    auto point = [&](float x, float z) { return glm::vec3(x, height(x, z), z); };
     std::vector<glm::vec3> p;
-    for (int x = -50; x < 50; x++)
-        for (int z = -50; z < 50; z++)
-            p.insert(p.end(), {point(x, z), point(x, z + 1), point(x + 1, z),
-                               point(x + 1, z), point(x, z + 1), point(x + 1, z + 1)});
+    for (float x = -WORLD; x < WORLD; x += cell)
+        for (float z = -WORLD; z < WORLD; z += cell)
+            p.insert(p.end(), {point(x, z), point(x, z + cell), point(x + cell, z),
+                               point(x + cell, z), point(x, z + cell), point(x + cell, z + cell)});
     return Mesh(p);
 }
 
-inline Mesh makeGround() { return makeGrid(seabedHeight); }                        // sand
-inline Mesh makeSea()    { return makeGrid([](float, float) { return 0.0f; }); }  // flat water
+inline Mesh makeGround() { return makeGrid(seabedHeight, 2.0f); }                        // sand
+inline Mesh makeSea()    { return makeGrid([](float, float) { return 0.0f; }, 4.0f); }   // flat water
+
+// flat water covering the lagoon rectangle (+1 m hidden under the sand)
+inline Mesh makeLagoonWater() {
+    const float step = 4.0f;
+    auto v = [](float x, float z) { return glm::vec3(x, 0.0f, z); };
+    std::vector<glm::vec3> p;
+    for (float x = LAGOON_X0 - 1; x < LAGOON_X1 + 1; x += step)
+        for (float z = LAGOON_Z0 - 1; z < LAGOON_Z1 + 1; z += step)
+            p.insert(p.end(), {v(x, z), v(x, z + step), v(x + step, z),
+                               v(x + step, z), v(x, z + step), v(x + step, z + step)});
+    return Mesh(p);
+}
 
 // 1x1x1 box
 inline Mesh makeCube() {
@@ -54,7 +66,7 @@ inline Mesh makeCube() {
     return Mesh(p);
 }
 
-// ball with diameter 1 (stretch it to make other shapes)
+// ball with diameter 1 (skipTop = leave a round hole on top)
 inline Mesh makeSphere(int skipTop = 0) {
     auto point = [](int i, int j) {
         float a = i * 3.14159f / 16, b = j * 3.14159f / 16;
@@ -75,8 +87,8 @@ inline Mesh makeCylinder() {
         float a = i * 6.28318f / 16, b = (i + 1) * 6.28318f / 16;
         glm::vec3 a0(0.5f * cos(a), -0.5f, 0.5f * sin(a)), a1(0.5f * cos(a), 0.5f, 0.5f * sin(a));
         glm::vec3 b0(0.5f * cos(b), -0.5f, 0.5f * sin(b)), b1(0.5f * cos(b), 0.5f, 0.5f * sin(b));
-        p.insert(p.end(), {a0, b0, a1, a1, b0, b1});                         // side
-        p.insert(p.end(), {glm::vec3(0, 0.5f, 0), a1, b1});                  // top
+        p.insert(p.end(), {a0, b0, a1, a1, b0, b1});
+        p.insert(p.end(), {glm::vec3(0, 0.5f, 0), a1, b1});
     }
     return Mesh(p);
 }
