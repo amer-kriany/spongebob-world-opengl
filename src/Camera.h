@@ -2,6 +2,7 @@
 #include <GLFW/glfw3.h>
 #include <glm/glm.hpp>
 #include <glm/gtc/matrix_transform.hpp>
+#include <cmath>
 #include <vector>
 #include "Terrain.h"
 
@@ -9,7 +10,7 @@
 // toLocal turns world positions into the box's own space (identity = box doesn't move/turn)
 struct Box { glm::vec3 min, max; glm::mat4 toLocal{1.0f}; };
 
-// free camera: WASD to move, mouse to look
+// free camera: WASD to move, mouse to look, Shift to go fast
 class Camera {
 public:
     glm::vec3 position{0.0f, 4.0f, 10.0f};
@@ -26,6 +27,7 @@ public:
     }
 
 private:
+    static constexpr float R = 0.4f;   // camera size
     float yaw = -90.0f, pitch = -15.0f;
     double lastX = 0, lastY = 0;
     bool first = true;
@@ -56,32 +58,61 @@ private:
         if (pressed(GLFW_KEY_D)) delta += right * step;
         if (pressed(GLFW_KEY_A)) delta -= right * step;
 
-        if (blocked(position)) {
-            position += delta;       // a boat sailed over us: let us walk out
-        } else {
-            // move one axis at a time, so we slide along walls instead of sticking
-            for (int axis = 0; axis < 3; axis++) {
+        pushOut();   // a ship sailed into us? get moved out of it, never walk through it
+
+        // walk in tiny pieces (max 0.2 m each), so even fast Shift-flying can't jump over a wall
+        int pieces = glm::max(1, (int)std::ceil(glm::length(delta) / 0.2f));
+        glm::vec3 piece = delta / (float)pieces;
+        for (int n = 0; n < pieces; n++) {
+            for (int axis = 0; axis < 3; axis++) {      // one axis at a time = slide along walls
                 glm::vec3 test = position;
-                test[axis] += delta[axis];
+                test[axis] += piece[axis];
                 if (!blocked(test)) position = test;
             }
         }
+
+        pushOut();
         position.x = glm::clamp(position.x, -WORLD + 2.0f, WORLD - 2.0f);
         position.z = glm::clamp(position.z, -WORLD + 2.0f, WORLD - 2.0f);
-        position.y = glm::max(position.y, seabedHeight(position.x, position.z) + 0.8f);   // stay above the sand
+        position.y = glm::max(position.y, seabedHeight(position.x, position.z) + 0.8f);
     }
 
     bool inside(const Box& b, glm::vec3 p) const {
-        const float r = 0.4f;   // camera size
         glm::vec3 q = glm::vec3(b.toLocal * glm::vec4(p, 1.0f));   // into the box's own space
-        return q.x > b.min.x - r && q.x < b.max.x + r &&
-               q.y > b.min.y - r && q.y < b.max.y + r &&
-               q.z > b.min.z - r && q.z < b.max.z + r;
+        return q.x > b.min.x - R && q.x < b.max.x + R &&
+               q.y > b.min.y - R && q.y < b.max.y + R &&
+               q.z > b.min.z - R && q.z < b.max.z + R;
     }
 
     bool blocked(glm::vec3 p) const {
         for (const Box& b : solids) if (inside(b, p)) return true;
         for (const Box& b : movers) if (inside(b, p)) return true;
         return false;
+    }
+
+    // if we are inside a box, leave it through the closest face
+    void pushOut() {
+        for (int pass = 0; pass < 4; pass++) {
+            bool moved = false;
+            for (const std::vector<Box>* list : {&solids, &movers}) {
+                for (const Box& b : *list) {
+                    if (!inside(b, position)) continue;
+                    glm::vec3 q = glm::vec3(b.toLocal * glm::vec4(position, 1.0f));
+
+                    int bestAxis = 0, bestSide = 0;
+                    float best = 1e9f;
+                    for (int axis = 0; axis < 3; axis++) {
+                        float toMin = q[axis] - (b.min[axis] - R);   // distance to leave through the low face
+                        float toMax = (b.max[axis] + R) - q[axis];   // ...or the high face
+                        if (toMin < best) { best = toMin; bestAxis = axis; bestSide = -1; }
+                        if (toMax < best) { best = toMax; bestAxis = axis; bestSide = +1; }
+                    }
+                    q[bestAxis] = bestSide < 0 ? b.min[bestAxis] - R - 0.02f : b.max[bestAxis] + R + 0.02f;
+                    position = glm::vec3(glm::inverse(b.toLocal) * glm::vec4(q, 1.0f));
+                    moved = true;
+                }
+            }
+            if (!moved) break;
+        }
     }
 };

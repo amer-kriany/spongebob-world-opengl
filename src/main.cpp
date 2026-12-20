@@ -89,11 +89,13 @@ int main() {
             pos = glm::vec3(cx + rx * std::cos(s), LAGOON_Y + lift + 0.1f * std::sin(now * 2 + phase), cz + rz * std::sin(s));
             angle = heading(-rx * std::sin(s) * speed, rz * std::cos(s) * speed);
         };
-        oval(fishPos,    fishAng,    0, -40,  55,  15,  0.10f,  0.4f, 0);
-        oval(subPos,     subAng,     0, -85,  85,  22,  0.05f,  0.1f, 0);
-        oval(shellPos,   shellAng,   0, -130, 105, 15,  0.04f,  0.3f, 3);
-        oval(cargoPos,   cargoAng,   0, -140, 130, 18,  0.025f, 1.2f, 1);
-        oval(galleonPos, galleonAng, 0, -100, 120, 20, -0.03f,  1.0f, 4);
+        // 5 lanes around the same center: they never cross, so boats never meet.
+        // inner lane = small boat, outer lane = biggest ship. (center x, center z, half-width, half-length, speed, lift, start)
+        oval(fishPos,    fishAng,    0, -100,  30, 10,  0.10f,   0.4f, 0);
+        oval(subPos,     subAng,     0, -100,  50, 18,  0.06f,   0.1f, 2);
+        oval(shellPos,   shellAng,   0, -100,  70, 26,  0.045f,  0.3f, 3);
+        oval(galleonPos, galleonAng, 0, -100,  95, 36, -0.03f,   1.0f, 4);
+        oval(cargoPos,   cargoAng,   0, -100, 135, 50,  0.02f,   1.2f, 1);
 
         glm::mat4 fishPlace    = placeAt(fishPos, fishAng),       subPlace     = placeAt(subPos, subAng);
         glm::mat4 shellPlace   = placeAt(shellPos, shellAng),     cargoPlace   = placeAt(cargoPos, cargoAng);

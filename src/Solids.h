@@ -73,25 +73,39 @@ inline std::vector<Box> shellSolids(const glm::mat4& place) {
     };
 }
 
+
+
+
+
+// big ships: hull boxes go down to the sea floor (y = -10), so you can't swim under them
 inline std::vector<Box> cargoSolids(const glm::mat4& place) {
     return {
-        localBox(place, {0, 0, 0},       {41, 5, 10}),        // hull
-        localBox(place, {22, 0, 0},      {6, 5, 6}),          // bow
-        localBox(place, {-14.5f, 8, 0},  {9, 12, 8.4f}),      // bridge + funnel
-        localBox(place, {6, 5, 0},       {22, 4.6f, 10}),     // containers
+        localBox(place, {0, -3.65f, 0},     {40.4f, 12.7f, 10.4f}),   // hull, down to the floor
+        localBox(place, {21.25f, -3.65f, 0}, {2.5f, 12.7f, 10.4f}),   // bow, wide part
+        localBox(place, {23.85f, -3.65f, 0}, {2.7f, 12.7f, 5.4f}),    // bow, tip
+        localBox(place, {-14, 5.5f, 0},     {8.4f, 6.2f, 8.4f}),      // bridge
+        localBox(place, {-14, 9.2f, 0},     {7.4f, 1.8f, 7.4f}),      // upper bridge
+        localBox(place, {-16, 11.8f, 0},    {3.2f, 4.8f, 3.2f}),      // funnel
+        localBox(place, {-12, 12.5f, 0},    {3.4f, 4.6f, 3.4f}),      // mast + radar
+        localBox(place, {4.4f, 4.95f, 0},   {23.4f, 4.6f, 9.2f}),     // all the containers
     };
 }
 
 inline std::vector<Box> galleonSolids(const glm::mat4& place) {
     std::vector<Box> s = {
-        localBox(place, {0, 0, 0},     {26, 4.2f, 7.2f}),     // hull
-        localBox(place, {14, 0, 0},    {4, 4, 4.5f}),         // bow
-        localBox(place, {-10, 4, 0},   {7.4f, 5, 7.4f}),      // stern castle
+        localBox(place, {0, -3.9f, 0},      {26.2f, 12.2f, 7.4f}),    // hull, down to the floor
+        localBox(place, {13.9f, -3.9f, 0},  {1.8f, 12.2f, 7.2f}),     // bow, wide part
+        localBox(place, {15.7f, -3.9f, 0},  {1.8f, 12.2f, 3.6f}),     // bow, tip
+        localBox(place, {-10, 3.7f, 0},     {7.6f, 3.6f, 7.8f}),      // stern castle
+        localBox(place, {-13, 5.9f, 0},     {1.0f, 1.0f, 1.0f}),      // lantern
+        localBox(place, {16.5f, 3.5f, 0},   {7.4f, 1.8f, 0.8f}),      // bowsprit
     };
     const float mx[3] = {-5, 3, 10}, mh[3] = {17, 21, 14};
     for (int i = 0; i < 3; i++) {
-        s.push_back(localBox(place, {mx[i], 2 + mh[i] / 2, 0},          {1, mh[i], 1}));            // mast
-        s.push_back(localBox(place, {mx[i] + 0.7f, 2 + mh[i] * 0.45f, 0}, {1.2f, mh[i] * 0.5f, 8})); // sail
+        s.push_back(localBox(place, {mx[i],        2 + mh[i] / 2,       0}, {0.9f, mh[i], 0.9f}));              // mast
+        s.push_back(localBox(place, {mx[i],        2 + mh[i] * 0.7f,    0}, {0.9f, 0.6f, 9.4f}));               // yard
+        s.push_back(localBox(place, {mx[i] + 0.7f, 2 + mh[i] * 0.45f,   0}, {1.8f, mh[i] * 0.5f + 0.5f, 8.4f})); // sail
+        s.push_back(localBox(place, {mx[i] + 1.0f, 2 + mh[i] + 0.5f,    0}, {2.4f, 1.4f, 0.5f}));               // flag
     }
     return s;
 }
