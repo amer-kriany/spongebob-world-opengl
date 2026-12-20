@@ -4,7 +4,7 @@
 #include <glm/gtc/matrix_transform.hpp>
 #include <cmath>
 #include <vector>
-#include "Terrain.h"
+#include "core/Terrain.h"
 
 // an invisible box the camera cannot enter.
 // toLocal turns world positions into the box's own space (identity = box doesn't move/turn)

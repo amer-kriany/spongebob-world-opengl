@@ -1,8 +1,8 @@
 #pragma once
 #include <cmath>
 #include <glm/gtc/matrix_transform.hpp>
-#include "Mesh.h"
-#include "Shader.h"
+#include "core/Mesh.h"
+#include "core/Shader.h"
 
 // plankton: tiny specks drifting around the camera, so the water feels full
 inline float speck(int i, int salt) {

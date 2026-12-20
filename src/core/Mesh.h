@@ -3,7 +3,7 @@
 #include <glm/glm.hpp>
 #include <cmath>
 #include <vector>
-#include "Terrain.h"
+#include "core/Terrain.h"
 
 // a list of triangles stored on the GPU
 class Mesh {

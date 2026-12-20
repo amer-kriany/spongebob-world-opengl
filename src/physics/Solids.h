@@ -1,6 +1,6 @@
 #pragma once
-#include "Camera.h"
-#include "DockFence.h"
+#include "core/Camera.h"
+#include "harbor/DockFence.h"
 
 // a box fixed to a moving object: center and size are in the object's own space
 inline Box localBox(const glm::mat4& place, glm::vec3 center, glm::vec3 size) {

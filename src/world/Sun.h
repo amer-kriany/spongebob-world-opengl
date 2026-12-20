@@ -1,7 +1,7 @@
 #pragma once
 #include <glm/gtc/matrix_transform.hpp>
-#include "Mesh.h"
-#include "Shader.h"
+#include "core/Mesh.h"
+#include "core/Shader.h"
 
 // the sun: a glowing ball far away that follows the camera (so it never gets closer)
 inline void drawSun(const Shader& shader, const Mesh& ball, glm::vec3 camera) {

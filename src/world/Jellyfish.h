@@ -1,10 +1,10 @@
 #pragma once
 #include <cmath>
 #include <glm/gtc/matrix_transform.hpp>
-#include "Mesh.h"
-#include "Shader.h"
-#include "Particles.h"   // for speck(): a repeatable "random" number from 0 to 1
-#include "Terrain.h"
+#include "core/Mesh.h"
+#include "core/Shader.h"
+#include "world/Particles.h"   // for speck(): a repeatable "random" number from 0 to 1
+#include "core/Terrain.h"
 
 // friendly jellyfish with faces, drifting around the whole outer ocean
 class Jellyfish {

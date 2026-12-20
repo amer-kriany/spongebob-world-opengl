@@ -1,7 +1,7 @@
 #pragma once
 #include <glm/glm.hpp>
 #include <vector>
-#include "Terrain.h"
+#include "core/Terrain.h"
 
 // buoys you can push around the lagoon
 class Buoys {

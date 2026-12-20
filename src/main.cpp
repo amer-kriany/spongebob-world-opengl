@@ -1,22 +1,22 @@
 #include <glad/glad.h>
 #include <GLFW/glfw3.h>
 #include <cmath>
-#include "Camera.h"
-#include "Terrain.h"
-#include "Mesh.h"
-#include "Texture.h"
-#include "Solids.h"
-#include "Shader.h"
-#include "Submarine.h"
-#include "Puffer.h"
-#include "ShellBoat.h"
-#include "Ships.h"
-#include "Props.h"
-#include "Buoys.h"
-#include "Dock.h"
-#include "Particles.h"
-#include "Sun.h"
-#include "Jellyfish.h"
+#include "core/Camera.h"
+#include "core/Terrain.h"
+#include "core/Mesh.h"
+#include "core/Texture.h"
+#include "physics/Solids.h"
+#include "core/Shader.h"
+#include "vehicles/Submarine.h"
+#include "vehicles/Puffer.h"
+#include "vehicles/ShellBoat.h"
+#include "vehicles/Ships.h"
+#include "harbor/Props.h"
+#include "harbor/Buoys.h"
+#include "harbor/Dock.h"
+#include "world/Particles.h"
+#include "world/Sun.h"
+#include "world/Jellyfish.h"
 
 // angle that turns a boat's front (+x) toward its direction of travel (dx, dz)
 static float heading(float dx, float dz) { return (float)std::atan2(-dz, dx); }

@@ -3,8 +3,8 @@
 #include <vector>
 #include <cstring>
 #include <glm/gtc/matrix_transform.hpp>
-#include "Mesh.h"
-#include "Shader.h"
+#include "core/Mesh.h"
+#include "core/Shader.h"
 
 // small harbor stuff: kiosk, sign, lamps, barge with crane, buoys
 class Props {

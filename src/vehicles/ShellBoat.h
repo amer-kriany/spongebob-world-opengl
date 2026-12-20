@@ -1,7 +1,7 @@
 #pragma once
 #include <glm/gtc/matrix_transform.hpp>
-#include "Mesh.h"
-#include "Shader.h"
+#include "core/Mesh.h"
+#include "core/Shader.h"
 
 // a boat shaped like a pink spiral shell
 class ShellBoat {

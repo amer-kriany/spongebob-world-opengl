@@ -1,9 +1,9 @@
 #pragma once
 #include <glm/gtc/matrix_transform.hpp>
-#include "Mesh.h"
-#include "DockFence.h"
-#include "Terrain.h"
-#include "Shader.h"
+#include "core/Mesh.h"
+#include "harbor/DockFence.h"
+#include "core/Terrain.h"
+#include "core/Shader.h"
 
 // U-shaped wooden dock: planks, posts, rope, and a gap for loading
 class Dock {

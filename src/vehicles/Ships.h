@@ -1,8 +1,8 @@
 #pragma once
 #include <cmath>
 #include <glm/gtc/matrix_transform.hpp>
-#include "Mesh.h"
-#include "Shader.h"
+#include "core/Mesh.h"
+#include "core/Shader.h"
 
 // draws a shape in the ship's own space (front of the ship = +x)
 struct ShipPainter {
