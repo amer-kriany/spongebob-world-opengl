@@ -10,13 +10,15 @@
 #include "vehicles/Submarine.h"
 #include "vehicles/Puffer.h"
 #include "vehicles/ShellBoat.h"
-#include "vehicles/Ships.h"
+#include "vehicles/CargoShip.h"
+#include "vehicles/Galleon.h"
 #include "harbor/Props.h"
 #include "harbor/Buoys.h"
 #include "harbor/Dock.h"
 #include "world/Particles.h"
 #include "world/Sun.h"
 #include "world/Jellyfish.h"
+#include "world/Reflection.h"
 
 // angle that turns a boat's front (+x) toward its direction of travel (dx, dz)
 static float heading(float dx, float dz) { return (float)std::atan2(-dz, dx); }
@@ -57,11 +59,14 @@ int main() {
     CargoShip cargo;
     Galleon galleon;
     Jellyfish jellyfish;
+    Reflection reflection;
 
     Camera camera;
     camera.solids = harborSolids();
 
     float hatch = 0.0f;
+    float night = 0.0f;          // 0 = day, 1 = night (press N)
+    bool nWasDown = false;
     float lastTime = (float)glfwGetTime();
 
     while (!glfwWindowShouldClose(window)) {
@@ -73,6 +78,9 @@ int main() {
         if (glfwGetKey(window, GLFW_KEY_ESCAPE) == GLFW_PRESS)
             glfwSetWindowShouldClose(window, true);
         camera.update(window, dt);
+        bool nDown = glfwGetKey(window, GLFW_KEY_N) == GLFW_PRESS;
+        if (nDown && !nWasDown) night = 1.0f - night;
+        nWasDown = nDown;
         camera.movers.clear();
         buoys.update(camera.position, dt);
 
@@ -101,6 +109,10 @@ int main() {
         glm::mat4 shellPlace   = placeAt(shellPos, shellAng),     cargoPlace   = placeAt(cargoPos, cargoAng);
         glm::mat4 galleonPlace = placeAt(galleonPos, galleonAng);
 
+        // big ships roll gently on the water
+        cargoPlace   = glm::rotate(cargoPlace,   0.012f * std::sin(now * 0.7f), glm::vec3(1, 0, 0));
+        galleonPlace = glm::rotate(galleonPlace, 0.035f * std::sin(now * 0.9f), glm::vec3(1, 0, 0));
+
         auto addSolids = [&](const std::vector<Box>& boxes) {
             camera.movers.insert(camera.movers.end(), boxes.begin(), boxes.end());
         };
@@ -117,60 +129,116 @@ int main() {
         glViewport(0, 0, width, height);
 
         bool under = camera.position.y < SURFACE;     // inside the ocean, or above it?
-        glClearColor(under ? 0.10f : 0.30f, under ? 0.45f : 0.50f, 0.65f, 1.0f);
-        glClear(GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT);
+        float dim = 1.0f - 0.85f * night;
+        glClearColor((under ? 0.10f : 0.30f) * dim, (under ? 0.45f : 0.50f) * dim, 0.65f * dim, 1.0f);
 
         glm::mat4 projection = glm::perspective(glm::radians(60.0f), float(width) / height, 0.3f, 800.0f);
         shader.use();
-        shader.set("viewProj", projection * camera.view());
-        shader.set("cameraPos", camera.position);
         shader.set("time", now);
         shader.set("surfaceY", SURFACE);
         shader.setInt("tex", 0);
         shader.setInt("useTex", 0);
         shader.setInt("glow", 0);
+        shader.setInt("underwater", under);
+        shader.setInt("mirror", 0);
+        shader.setInt("reflection", 1);        // texture unit 1
         shader.set("waves", 0.0f);
         shader.set("alpha", 1.0f);
 
         glm::vec3 lights[3] = {{-5.5f, 7.2f, 1.0f}, {5.5f, 7.2f, 1.0f}, subPos};
         shader.setArray("lightPos", lights, 3);
 
-        // ---------- solid things ----------
-        shader.set("model", glm::mat4(1.0f));                    // sand
-        shader.set("color", glm::vec3(0.85f, 0.75f, 0.50f));
-        sand.bind(0);
-        shader.setInt("useTex", 1);
-        ground.draw();
+        // ship lights: 4 on the cargo ship, 4 on the galleon, 1 searchlight
+        ShipPainter cargoPaint{shader, cube, cyl, ball, cargoPlace};
+        ShipPainter galleonPaint{shader, cube, cyl, ball, galleonPlace};
+        ShipLamp lamps[8];
+        cargo.addLamps(cargoPaint, lamps);
+        galleon.addLamps(galleonPaint, lamps + 4, now);
+        glm::vec3 lampPos[8], lampColor[8];
+        for (int i = 0; i < 8; i++) { lampPos[i] = lamps[i].pos; lampColor[i] = lamps[i].color; }
+        shader.setArray("shipPos", lampPos, 8);
+        shader.setArray("shipColor", lampColor, 8);
+        shader.set("spotPos", cargo.spotPos(cargoPaint));
+        shader.set("spotDir", cargo.spotDir(cargoPaint, now));
+        shader.set("night", night);
+        shader.setInt("detail", 0);
 
-        wood.bind(0);                                            // dock
-        dock.draw(shader, cube);
-        shader.setInt("useTex", 0);
+        // ---------- the world (drawn twice: once mirrored, once normal) ----------
+        auto drawWorld = [&]() {
+            shader.set("alpha", 1.0f);
+            shader.set("waves", 0.0f);
 
-        props.draw(shader, cube, ball, cyl, now, buoys.pos);
-        sub.draw(shader, cube, ball, cyl, subPlace, now, hatch);
-        puffer.draw(shader, cube, ball, fishPlace, now);
-        shellBoat.draw(shader, cube, ball, shellPlace, now);
-        cargo.draw(shader, cube, cyl, cargoPlace, now);
-        galleon.draw(shader, cube, cyl, ball, galleonPlace, now);
+            // ---------- solid things ----------
+            shader.set("model", glm::mat4(1.0f));                    // sand
+            shader.set("color", glm::vec3(0.85f, 0.75f, 0.50f));
+            sand.bind(0);
+            shader.setInt("useTex", 1);
+            ground.draw();
 
-        // ---------- see-through things ----------
-        jellyfish.draw(shader, ball, now);
+            wood.bind(0);                                            // dock
+            dock.draw(shader, cube);
+            shader.setInt("useTex", 0);
+
+            props.draw(shader, cube, ball, cyl, now, buoys.pos);
+            sub.draw(shader, cube, ball, cyl, subPlace, now, hatch);
+            puffer.draw(shader, cube, ball, fishPlace, now);
+            shellBoat.draw(shader, cube, ball, shellPlace, now);
+            cargo.draw(cargoPaint, now, night);
+            galleon.draw(galleonPaint, now, night);
+
+            // ---------- see-through things ----------
+            jellyfish.draw(shader, ball, now);
+            if (night < 0.5f) drawSun(shader, ball, camera.position);
+
+            shader.set("alpha", 1.0f);
+        };
+
+        // ---------- 1. mirror pass: the world flipped under the inner sea ----------
+        glm::mat4 camMatrix = projection * camera.view();
+        bool mirrorOn = under && camera.position.y > LAGOON_Y;
+        if (mirrorOn) {
+            glm::mat4 flip = glm::translate(glm::mat4(1.0f), glm::vec3(0, 2 * LAGOON_Y, 0));
+            flip = glm::scale(flip, glm::vec3(1, -1, 1));
+
+            reflection.begin(width, height);
+            glClear(GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT);
+            shader.set("viewProj", camMatrix * flip);
+            shader.set("cameraPos", glm::vec3(camera.position.x, 2 * LAGOON_Y - camera.position.y, camera.position.z));
+            shader.set("clipY", LAGOON_Y);
+            drawWorld();
+            reflection.end(width, height);
+        }
+
+        // ---------- 2. normal pass ----------
+        glClear(GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT);
+        shader.set("viewProj", camMatrix);
+        shader.set("cameraPos", camera.position);
+        shader.set("clipY", -1000.0f);
+        drawWorld();
         if (under) drawParticles(shader, cube, camera.position, now);
-        drawSun(shader, ball, camera.position);
 
+        // ---------- water ----------
         glm::vec3 waterColor = under ? glm::vec3(0.3f, 0.7f, 0.9f) : glm::vec3(0.08f, 0.35f, 0.55f);
         float waterAlpha = under ? 0.35f : 0.8f;
         glDepthMask(GL_FALSE);
 
         shader.set("model", glm::translate(glm::mat4(1.0f), glm::vec3(0, LAGOON_Y, 0)));   // inner sea
-        shader.set("color", waterColor);
+        shader.set("color", waterColor * dim);
         shader.set("alpha", waterAlpha);
         shader.set("waves", 0.04f);
+        reflection.bind(1);
+        shader.setInt("mirror", mirrorOn);
+        glUniform2f(shader.location("screenSize"), float(width), float(height));
         lagoon.draw();
+        shader.setInt("mirror", 0);
 
         shader.set("model", glm::translate(glm::mat4(1.0f), glm::vec3(0, SURFACE, 0)));    // outer sea
         shader.set("waves", 0.4f);
         sea.draw();
+
+        shader.set("waves", 0.0f);                          // smoke, foam, light beam
+        cargo.drawEffects(cargoPaint, now, night);
+        galleon.drawEffects(galleonPaint, now, night);
 
         glDepthMask(GL_TRUE);
 

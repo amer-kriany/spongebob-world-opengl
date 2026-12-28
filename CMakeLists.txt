@@ -7,11 +7,8 @@ find_package(OpenGL REQUIRED)
 # libraries are downloaded automatically, nobody has to install them
 include(FetchContent)
 
-# GLM (math)
-FetchContent_Declare(glm
-    GIT_REPOSITORY https://github.com/g-truc/glm.git
-    GIT_TAG 1.0.1)
-FetchContent_MakeAvailable(glm)
+# GLM (math) - use the system installation
+find_package(glm CONFIG REQUIRED)
 
 # GLFW (window and input): use the installed one, otherwise download it
 find_package(glfw3 QUIET)
