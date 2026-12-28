@@ -39,6 +39,30 @@ public:
         }
     }
 
+    // a ship shoves buoys out of its way (call after update)
+    // the ship = a line from 'back' to 'front' (its own x axis) with some width around it
+    void pushByShip(const glm::mat4& place, float back, float front, float halfWidth, float dt) {
+        const float buoy = 0.7f;                       // buoy size
+        for (size_t i = 0; i < pos.size() && i < vel.size(); i++) {
+            // 1. where is the buoy, seen from the ship?
+            glm::vec3 local(glm::inverse(place) * glm::vec4(pos[i].x, LAGOON_Y, pos[i].y, 1.0f));
+
+            // 2. closest point on the ship's middle line
+            glm::vec2 closest(glm::clamp(local.x, back, front), 0.0f);
+            glm::vec2 away = glm::vec2(local.x, local.z) - closest;
+            float dist = glm::length(away);
+            if (dist >= halfWidth + buoy) continue;    // not touching
+
+            // 3. move it to the edge of the ship, and let it keep sliding
+            glm::vec2 dir = dist > 0.001f ? away / dist : glm::vec2(0.0f, 1.0f);
+            glm::vec2 edge = closest + dir * (halfWidth + buoy);
+            glm::vec3 moved(place * glm::vec4(edge.x, local.y, edge.y, 1.0f));
+            glm::vec3 out(place * glm::vec4(dir.x, 0.0f, dir.y, 0.0f));
+            pos[i] = {moved.x, moved.z};
+            if (dt > 0.0f) vel[i] = glm::normalize(glm::vec2(out.x, out.z)) * maxSpeed;
+        }
+    }
+
 private:
     std::vector<glm::vec2> vel;
     const float touch = 1.0f;

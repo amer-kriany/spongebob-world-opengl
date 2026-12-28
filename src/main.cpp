@@ -113,6 +113,10 @@ int main() {
         cargoPlace   = glm::rotate(cargoPlace,   0.012f * std::sin(now * 0.7f), glm::vec3(1, 0, 0));
         galleonPlace = glm::rotate(galleonPlace, 0.035f * std::sin(now * 0.9f), glm::vec3(1, 0, 0));
 
+        // ships shove the buoys away
+        buoys.pushByShip(cargoPlace,   -15.0f, 19.0f, 5.2f, dt);
+        buoys.pushByShip(galleonPlace,  -9.5f, 13.0f, 3.7f, dt);
+
         auto addSolids = [&](const std::vector<Box>& boxes) {
             camera.movers.insert(camera.movers.end(), boxes.begin(), boxes.end());
         };
