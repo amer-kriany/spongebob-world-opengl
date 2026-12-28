@@ -1,0 +1,130 @@
+#pragma once
+#include <GLFW/glfw3.h>
+#include <glm/glm.hpp>
+#include <glm/gtc/matrix_transform.hpp>
+#include <cmath>
+#include <vector>
+#include "core/Terrain.h"
+
+// an invisible box the camera cannot enter.
+// toLocal turns world positions into the box's own space (identity = box doesn't move/turn)
+struct Box { glm::vec3 min, max; glm::mat4 toLocal{1.0f}; };
+
+// free camera: WASD to move, mouse to look, Shift to go fast
+class Camera {
+public:
+    glm::vec3 position{0.0f, 4.0f, 10.0f};
+    std::vector<Box> solids;   // things that never move
+    std::vector<Box> movers;   // moving things, refilled every frame
+
+    void update(GLFWwindow* window, float dt) {
+        look(window);
+        move(window, dt);
+    }
+
+    // sitting: stay at the seat, and turn together with the vehicle
+    void sit(glm::vec3 seat, float turnedDegrees) {
+        position = seat;
+        yaw += turnedDegrees;
+    }
+
+    // look in a direction (degrees)
+    void lookAt(float newYaw, float newPitch) {
+        yaw = newYaw;
+        pitch = newPitch;
+    }
+
+    glm::mat4 view() const {
+        return glm::lookAt(position, position + front(), glm::vec3(0, 1, 0));
+    }
+
+private:
+    static constexpr float R = 0.4f;   // camera size
+    float yaw = -90.0f, pitch = -15.0f;
+    double lastX = 0, lastY = 0;
+    bool first = true;
+
+    glm::vec3 front() const {
+        float y = glm::radians(yaw), p = glm::radians(pitch);
+        return {cos(y) * cos(p), sin(p), sin(y) * cos(p)};
+    }
+
+    void look(GLFWwindow* window) {
+        double x, y;
+        glfwGetCursorPos(window, &x, &y);
+        if (first) { lastX = x; lastY = y; first = false; }
+        yaw += (x - lastX) * 0.1f;
+        pitch = glm::clamp(pitch + float(lastY - y) * 0.1f, -89.0f, 89.0f);
+        lastX = x;
+        lastY = y;
+    }
+
+    void move(GLFWwindow* window, float dt) {
+        auto pressed = [&](int key) { return glfwGetKey(window, key) == GLFW_PRESS; };
+        float step = (pressed(GLFW_KEY_LEFT_SHIFT) ? 40.0f : 8.0f) * dt;
+        glm::vec3 right = glm::normalize(glm::cross(front(), glm::vec3(0, 1, 0)));
+
+        glm::vec3 delta(0.0f);
+        if (pressed(GLFW_KEY_W)) delta += front() * step;
+        if (pressed(GLFW_KEY_S)) delta -= front() * step;
+        if (pressed(GLFW_KEY_D)) delta += right * step;
+        if (pressed(GLFW_KEY_A)) delta -= right * step;
+
+        pushOut();   // a ship sailed into us? get moved out of it, never walk through it
+
+        // walk in tiny pieces (max 0.2 m each), so even fast Shift-flying can't jump over a wall
+        int pieces = glm::max(1, (int)std::ceil(glm::length(delta) / 0.2f));
+        glm::vec3 piece = delta / (float)pieces;
+        for (int n = 0; n < pieces; n++) {
+            for (int axis = 0; axis < 3; axis++) {      // one axis at a time = slide along walls
+                glm::vec3 test = position;
+                test[axis] += piece[axis];
+                if (!blocked(test)) position = test;
+            }
+        }
+
+        pushOut();
+        position.x = glm::clamp(position.x, -WORLD + 2.0f, WORLD - 2.0f);
+        position.z = glm::clamp(position.z, -WORLD + 2.0f, WORLD - 2.0f);
+        position.y = glm::max(position.y, seabedHeight(position.x, position.z) + 0.8f);
+    }
+
+    bool inside(const Box& b, glm::vec3 p) const {
+        glm::vec3 q = glm::vec3(b.toLocal * glm::vec4(p, 1.0f));   // into the box's own space
+        return q.x > b.min.x - R && q.x < b.max.x + R &&
+               q.y > b.min.y - R && q.y < b.max.y + R &&
+               q.z > b.min.z - R && q.z < b.max.z + R;
+    }
+
+    bool blocked(glm::vec3 p) const {
+        for (const Box& b : solids) if (inside(b, p)) return true;
+        for (const Box& b : movers) if (inside(b, p)) return true;
+        return false;
+    }
+
+    // if we are inside a box, leave it through the closest face
+    void pushOut() {
+        for (int pass = 0; pass < 4; pass++) {
+            bool moved = false;
+            for (const std::vector<Box>* list : {&solids, &movers}) {
+                for (const Box& b : *list) {
+                    if (!inside(b, position)) continue;
+                    glm::vec3 q = glm::vec3(b.toLocal * glm::vec4(position, 1.0f));
+
+                    int bestAxis = 0, bestSide = 0;
+                    float best = 1e9f;
+                    for (int axis = 0; axis < 3; axis++) {
+                        float toMin = q[axis] - (b.min[axis] - R);   // distance to leave through the low face
+                        float toMax = (b.max[axis] + R) - q[axis];   // ...or the high face
+                        if (toMin < best) { best = toMin; bestAxis = axis; bestSide = -1; }
+                        if (toMax < best) { best = toMax; bestAxis = axis; bestSide = +1; }
+                    }
+                    q[bestAxis] = bestSide < 0 ? b.min[bestAxis] - R - 0.02f : b.max[bestAxis] + R + 0.02f;
+                    position = glm::vec3(glm::inverse(b.toLocal) * glm::vec4(q, 1.0f));
+                    moved = true;
+                }
+            }
+            if (!moved) break;
+        }
+    }
+};

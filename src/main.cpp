@@ -75,6 +75,11 @@ int main() {
     for (const Box& b : park.solids()) camera.solids.push_back(b);
 
     float hatch = 0.0f;
+    bool sitting = false;        // in the submarine seat?
+    float lastSubAng = 0.0f;
+    glm::vec3 manualSubPos(0.0f);
+    float manualSubAng = 0.0f;
+    bool manualSubInitialized = false;
     float night = 0.0f;          // 0 = day, 1 = night (press N)
     bool nWasDown = false;
     bool interactWasDown = false;   // F key edge detection
@@ -88,7 +93,7 @@ int main() {
 
         if (glfwGetKey(window, GLFW_KEY_ESCAPE) == GLFW_PRESS)
             glfwSetWindowShouldClose(window, true);
-        camera.update(window, dt);
+        camera.update(window, dt, !sitting);
         bool nDown = glfwGetKey(window, GLFW_KEY_N) == GLFW_PRESS;
         if (nDown && !nWasDown) night = 1.0f - night;
         nWasDown = nDown;
@@ -102,7 +107,8 @@ int main() {
 
         // F opens / closes the nearest park door within reach
         bool interactDown = glfwGetKey(window, GLFW_KEY_F) == GLFW_PRESS;
-        if (interactDown && !interactWasDown) park.interact(camera.position);
+        bool pressedF = interactDown && !interactWasDown;
+        if (pressedF) park.interact(camera.position);
         interactWasDown = interactDown;
 
         // ---------- where the boats are right now ----------
@@ -118,14 +124,82 @@ int main() {
         // 5 lanes around the same center: they never cross, so boats never meet.
         // inner lane = small boat, outer lane = biggest ship. (center x, center z, half-width, half-length, speed, lift, start)
         oval(fishPos,    fishAng,    0, -100,  30, 10,  0.10f,   0.4f, 0);
-        oval(subPos,     subAng,     0, -100,  50, 18,  0.06f,   0.1f, 2);
+        oval(subPos,     subAng,     0, -100,  50, 18,  0.06f,  -3.5f, 2);   // dives: fully under water
         oval(shellPos,   shellAng,   0, -100,  70, 26,  0.045f,  0.3f, 3);
         oval(galleonPos, galleonAng, 0, -100,  95, 36, -0.03f,   1.0f, 4);
         oval(cargoPos,   cargoAng,   0, -100, 135, 50,  0.02f,   1.2f, 1);
 
+        // Manual submarine controls while the pilot is seated.
+        if (sitting) {
+            if (!manualSubInitialized) {
+                manualSubPos = subPos;
+                manualSubAng = subAng;
+                manualSubInitialized = true;
+            }
+
+            auto down = [&](int key) {
+                return glfwGetKey(window, key) == GLFW_PRESS;
+            };
+
+            float driveDt = glm::min(dt, 0.05f);
+            float speed = down(GLFW_KEY_LEFT_SHIFT) ? 18.0f : 10.0f;
+
+            float throttle = (down(GLFW_KEY_W) ? 1.0f : 0.0f)
+                           - (down(GLFW_KEY_S) ? 1.0f : 0.0f);
+            float steering = (down(GLFW_KEY_D) ? 1.0f : 0.0f)
+                           - (down(GLFW_KEY_A) ? 1.0f : 0.0f);
+            float vertical = (down(GLFW_KEY_SPACE) ? 1.0f : 0.0f)
+                           - (down(GLFW_KEY_LEFT_CONTROL) ? 1.0f : 0.0f);
+
+            // Submarine nose is local +X.
+            glm::vec3 forward(std::cos(manualSubAng), 0.0f,
+                             -std::sin(manualSubAng));
+
+            manualSubPos += forward * throttle * speed * driveDt;
+            manualSubAng -= steering * 1.0f * driveDt;
+            manualSubPos.y += vertical * 7.0f * driveDt;
+
+            float floorY = seabedHeight(manualSubPos.x, manualSubPos.z) + 2.0f;
+            manualSubPos.y = glm::clamp(manualSubPos.y, floorY, LAGOON_Y - 1.0f);
+
+            subPos = manualSubPos;
+            subAng = manualSubAng;
+        }
+
         glm::mat4 fishPlace    = placeAt(fishPos, fishAng),       subPlace     = placeAt(subPos, subAng);
         glm::mat4 shellPlace   = placeAt(shellPos, shellAng),     cargoPlace   = placeAt(cargoPos, cargoAng);
         glm::mat4 galleonPlace = placeAt(galleonPos, galleonAng);
+
+        // Only allow sitting from inside the submarine cabin
+        glm::vec3 localCamera = glm::vec3(
+            glm::inverse(subPlace) * glm::vec4(camera.position, 1.0f)
+        );
+
+        bool insideSub =
+            std::abs(localCamera.x) < 1.35f &&
+            localCamera.y > -0.65f && localCamera.y < 1.15f &&
+            std::abs(localCamera.z) < 0.68f;
+
+        if (pressedF && !sitting && insideSub) {
+            sitting = true;
+            manualSubPos = subPos;
+            manualSubAng = subAng;
+            manualSubInitialized = true;
+            camera.lookAt(-glm::degrees(subAng), -10.0f);
+            lastSubAng = subAng;
+        } else if (pressedF && sitting) {
+            sitting = false;
+            manualSubInitialized = false;
+            camera.position = glm::vec3(
+                subPlace * glm::vec4(-0.65f, -0.15f, 0.0f, 1.0f)
+            );
+        }
+
+        if (sitting) {
+            glm::vec3 seat(subPlace * glm::vec4(0.2f, 0.5f, -0.35f, 1));
+            camera.sit(seat, -glm::degrees(subAng - lastSubAng));
+            lastSubAng = subAng;
+        }
 
         // big ships roll gently on the water
         cargoPlace   = glm::rotate(cargoPlace,   0.012f * std::sin(now * 0.7f), glm::vec3(1, 0, 0));
@@ -165,6 +239,8 @@ int main() {
         shader.set("specularStrength", 0.0f);
         shader.set("shininess", 32.0f);
         shader.setInt("underwater", under);
+        shader.setInt("cutSub", 0);
+        shader.set("toSub", glm::inverse(subPlace));
         shader.setInt("mirror", 0);
         shader.setInt("reflection", 1);        // texture unit 1
         shader.set("waves", 0.0f);
@@ -190,6 +266,9 @@ int main() {
         shader.set("night", night);
         shader.setInt("detail", 0);
 
+        // Hide submarine during the porthole camera capture.
+        bool hideSubmarine = false;
+
         // ---------- the world (drawn twice: once mirrored, once normal) ----------
         auto drawWorld = [&]() {
             shader.set("alpha", 1.0f);
@@ -207,7 +286,8 @@ int main() {
             shader.setInt("useTex", 0);
 
             props.draw(shader, cube, ball, cyl, now, buoys.pos);
-            sub.draw(shader, cube, ball, cyl, subPlace, now, hatch);
+            if (!hideSubmarine)
+                sub.draw(shader, cube, ball, cyl, subPlace, now, hatch);
             puffer.draw(shader, cube, ball, fishPlace, now);
             shellBoat.draw(shader, cube, ball, shellPlace, now);
             cargo.draw(cargoPaint, now, night);
@@ -226,6 +306,22 @@ int main() {
         // ---------- 1. mirror pass: the world flipped under the inner sea ----------
         glm::mat4 camMatrix = projection * camera.view();
         bool mirrorOn = under && camera.position.y > LAGOON_Y;
+
+        // Capture the outside world for the submarine portholes.
+        if (sitting) {
+            reflection.begin(width, height);
+            glClear(GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT);
+            shader.set("viewProj", camMatrix);
+            shader.set("cameraPos", camera.position);
+            shader.set("clipY", -1000.0f);
+            shader.setInt("mirror", 0);
+            shader.setInt("cutSub", 0);
+            hideSubmarine = true;
+            drawWorld();
+            hideSubmarine = false;
+            reflection.end(width, height);
+        }
+
         if (mirrorOn) {
             glm::mat4 flip = glm::translate(glm::mat4(1.0f), glm::vec3(0, 2 * LAGOON_Y, 0));
             flip = glm::scale(flip, glm::vec3(1, -1, 1));
@@ -244,8 +340,13 @@ int main() {
         shader.set("viewProj", camMatrix);
         shader.set("cameraPos", camera.position);
         shader.set("clipY", -1000.0f);
+        reflection.bind(1);
+        glUniform2f(shader.location("screenSize"), float(width), float(height));
         drawWorld();
-        if (under) drawParticles(shader, cube, camera.position, now);
+        // no floating water bits while we are inside the submarine
+        glm::vec3 inSub = glm::vec3(glm::inverse(subPlace) * glm::vec4(camera.position, 1.0f));
+        bool dry = glm::length(inSub / glm::vec3(2.5f, 1.2f, 1.2f)) < 1.0f;
+        if (under && !dry) drawParticles(shader, cube, camera.position, now);
 
         // ---------- water ----------
         glm::vec3 waterColor = under ? glm::vec3(0.3f, 0.7f, 0.9f) : glm::vec3(0.08f, 0.35f, 0.55f);
@@ -258,9 +359,11 @@ int main() {
         shader.set("waves", 0.04f);
         reflection.bind(1);
         shader.setInt("mirror", mirrorOn);
+        shader.setInt("cutSub", 1);
         glUniform2f(shader.location("screenSize"), float(width), float(height));
         lagoon.draw();
         shader.setInt("mirror", 0);
+        shader.setInt("cutSub", 0);
 
         shader.set("model", glm::translate(glm::mat4(1.0f), glm::vec3(0, SURFACE, 0)));    // outer sea
         shader.set("waves", 0.4f);

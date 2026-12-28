@@ -28,11 +28,25 @@ uniform vec3 spotDir;
 uniform float clipY;        // hide everything lower than this (used by the mirror pass)
 uniform int underwater;     // is the real camera inside the ocean?
 uniform int mirror;         // 1 = this is the water that reflects
+uniform int cutSub;
+uniform int eyeCutout;  // 1 = cut the two front eye openings         // 1 = no water inside the submarine
+uniform mat4 toSub;         // turns a world position into the submarine's space
 uniform sampler2D reflection;
 uniform vec2 screenSize;
 
 void main() {
     if (worldPos.y < clipY) discard;
+    // skip the water pixels that are inside the submarine hull (an egg shape 5 x 2.4 x 2.4)
+    bool inSub = length(vec3(toSub * vec4(worldPos, 1.0)) / vec3(2.5, 1.2, 1.2)) < 1.0;
+    if (cutSub == 1 && inSub) discard;
+
+    // Real oval openings in the submarine's front hull.
+    if (eyeCutout == 1 && localPos.x > 2.0) {
+        vec2 eye = vec2(localPos.y - 0.28, abs(localPos.z) - 0.43);
+        vec2 radius = vec2(0.36, 0.27);
+        if (dot(eye / radius, eye / radius) < 1.0)
+            discard;
+    }
     if (glow == 1) { result = vec4(color, alpha); return; }
     vec3 normal = normalize(cross(dFdx(worldPos), dFdy(worldPos)));
     vec3 viewDir = normalize(cameraPos - worldPos);
@@ -126,7 +140,7 @@ void main() {
     }
 
     // 4. soft moving light ripples on flat floors under the water
-    if (abs(normal.y) > 0.5 && worldPos.y < surfaceY) {
+    if (abs(normal.y) > 0.5 && worldPos.y < surfaceY && !inSub) {   // no water ripples indoors
         float w = sin(worldPos.x * 1.3 + time) + sin(worldPos.z * 1.7 - time * 1.3);
         lit += base * pow(clamp(w / 4.0 + 0.5, 0.0, 1.0), 4.0) * 0.25 * (1.0 - night);
     }
@@ -145,6 +159,13 @@ void main() {
     }
 
     result = vec4(mix(lit, fogColor, fog), alpha);
+
+    // Submarine portholes: show the captured outside view.
+    if (mirror == 2) {
+        vec2 uv = gl_FragCoord.xy / screenSize;
+        vec3 seen = texture(reflection, uv).rgb;
+        result = vec4(mix(result.rgb, seen, 0.92), 0.95);
+    }
 
     // 6. mirror water
     if (mirror == 1) {

@@ -17,9 +17,21 @@ public:
     std::vector<Box> solids;   // things that never move
     std::vector<Box> movers;   // moving things, refilled every frame
 
-    void update(GLFWwindow* window, float dt) {
+    void update(GLFWwindow* window, float dt, bool allowMove = true) {
         look(window);
-        move(window, dt);
+        if (allowMove) move(window, dt);
+    }
+
+    // sitting: stay at the seat, and turn together with the vehicle
+    void sit(glm::vec3 seat, float turnedDegrees) {
+        position = seat;
+        yaw += turnedDegrees;
+    }
+
+    // look in a direction (degrees)
+    void lookAt(float newYaw, float newPitch) {
+        yaw = newYaw;
+        pitch = newPitch;
     }
 
     glm::mat4 view() const {

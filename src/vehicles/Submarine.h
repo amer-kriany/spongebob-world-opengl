@@ -17,7 +17,9 @@ public:
         glm::vec3 grey(0.35f, 0.37f, 0.4f), red(0.7f, 0.1f, 0.1f), green(0.2f, 0.9f, 0.3f);
 
         // ---------- OUTSIDE ----------
-        part(hull, place, {0, 0, 0}, {5, 2.4f, 2.4f}, yellow);               // solid hull with a hole on top
+        shader.setInt("eyeCutout", 1);
+       part(hull, place, {0, 0, 0}, {5, 2.4f, 2.4f}, yellow);
+       shader.setInt("eyeCutout", 0);               // solid hull with a hole on top
 
         part(cube, place, { 1.0f, 1.45f, 0},    {0.1f, 0.8f, 1.1f}, yellow); // 4 walls around the hole
         part(cube, place, {-1.0f, 1.45f, 0},    {0.1f, 0.8f, 1.1f}, yellow);
@@ -52,18 +54,33 @@ public:
                                       glm::radians(90.0f), glm::vec3(0, 0, 1));
         part(cyl, wheel, {0, 0, 0}, {0.5f, 0.08f, 0.5f}, orange);            // steering wheel
 
-        glm::mat4 pipe = glm::rotate(glm::translate(place, glm::vec3(0, 0.85f, 0.5f)),
+        // ---------- LIVE-VIEW EYE WINDOWS ----------
+       shader.setInt("mirror", 2);
+       shader.set("alpha", 1.0f);
+
+       for (float z : {-0.43f, 0.43f}) {
+           // Thin glass lens sitting inside the hull opening.
+           part(ball, place, {2.27f, 0.28f, z},
+                {0.06f, 0.72f, 0.54f},
+                glm::vec3(0.15f, 0.65f, 0.85f));
+       }
+
+       shader.setInt("mirror", 0);
+
+       glm::mat4 pipe = glm::rotate(glm::translate(place, glm::vec3(0, 0.85f, 0.5f)),
                                      glm::radians(90.0f), glm::vec3(0, 0, 1));
         part(cyl, pipe, {0, 0, 0}, {0.12f, 3.2f, 0.12f}, orange);            // ceiling pipe
         part(ball, place, {0, 0.9f, 0}, glm::vec3(0.25f), glm::vec3(1.0f, 0.95f, 0.6f)); // lamp bulb
 
-        // ---------- PORTHOLES (glass, drawn last) ----------
+        // ---------- PORTHOLES (mirrored outside view) ----------
         glDepthMask(GL_FALSE);
+        shader.setInt("mirror", 2);
         shader.set("alpha", 0.7f);
         for (float x : {-1.0f, 0.0f, 1.0f})
             for (float z : {-1.13f, 1.13f})
                 part(ball, place, {x, 0.1f, z}, {0.6f, 0.6f, 0.25f}, glass);
         shader.set("alpha", 1.0f);
+        shader.setInt("mirror", 0);
         glDepthMask(GL_TRUE);
     }
 
