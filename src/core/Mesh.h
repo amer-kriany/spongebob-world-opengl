@@ -81,10 +81,10 @@ inline Mesh makeSphere(int skipTop = 0) {
 }
 
 // round pillar, diameter 1, height 1, standing on Y
-inline Mesh makeCylinder() {
+inline Mesh makeCylinder(int segments = 64) {
     std::vector<glm::vec3> p;
-    for (int i = 0; i < 16; i++) {
-        float a = i * 6.28318f / 16, b = (i + 1) * 6.28318f / 16;
+    for (int i = 0; i < segments; i++) {
+        float a = i * 6.28318f / segments, b = (i + 1) * 6.28318f / segments;
         glm::vec3 a0(0.5f * cos(a), -0.5f, 0.5f * sin(a)), a1(0.5f * cos(a), 0.5f, 0.5f * sin(a));
         glm::vec3 b0(0.5f * cos(b), -0.5f, 0.5f * sin(b)), b1(0.5f * cos(b), 0.5f, 0.5f * sin(b));
         p.insert(p.end(), {a0, b0, a1, a1, b0, b1});

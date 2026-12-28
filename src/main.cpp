@@ -19,6 +19,7 @@
 #include "world/Sun.h"
 #include "world/Jellyfish.h"
 #include "world/Reflection.h"
+#include "amusement/AmusementPark.h"
 
 // angle that turns a boat's front (+x) toward its direction of travel (dx, dz)
 static float heading(float dx, float dz) { return (float)std::atan2(-dz, dx); }
@@ -64,9 +65,19 @@ int main() {
     Camera camera;
     camera.solids = harborSolids();
 
+    // zone 3: fenced amusement park, inland and away from the harbor.
+    // yaw decides where the gate (zone +Z) looks. Use multiples of 90 degrees only:
+    //     0 -> world +Z     1.5708 -> world +X (towards the middle of the world)
+    //     3.1416 -> world -Z (towards the lagoon)     4.7124 -> world -X
+    // To move the whole park change only x and z below:
+    //     smaller x = farther from the harbor,  bigger z = farther inland.
+    amusement::AmusementPark park({-76.0f, GROUND_Y, 82.0f}, 1.5708f);
+    for (const Box& b : park.solids()) camera.solids.push_back(b);
+
     float hatch = 0.0f;
     float night = 0.0f;          // 0 = day, 1 = night (press N)
     bool nWasDown = false;
+    bool interactWasDown = false;   // F key edge detection
     float lastTime = (float)glfwGetTime();
 
     while (!glfwWindowShouldClose(window)) {
@@ -83,9 +94,16 @@ int main() {
         nWasDown = nDown;
         camera.movers.clear();
         buoys.update(camera.position, dt);
+        park.update(dt);
+        for (const Box& b : park.movers()) camera.movers.push_back(b);   // doors
 
         float target = glfwGetKey(window, GLFW_KEY_E) == GLFW_PRESS ? 100.0f : 0.0f;   // E opens the hatch
         hatch += (target - hatch) * glm::min(1.0f, 4.0f * dt);
+
+        // F opens / closes the nearest park door within reach
+        bool interactDown = glfwGetKey(window, GLFW_KEY_F) == GLFW_PRESS;
+        if (interactDown && !interactWasDown) park.interact(camera.position);
+        interactWasDown = interactDown;
 
         // ---------- where the boats are right now ----------
         // every boat sails an oval: center (cx, cz), half-sizes (rx, rz), speed (negative = other way)
@@ -143,6 +161,9 @@ int main() {
         shader.setInt("tex", 0);
         shader.setInt("useTex", 0);
         shader.setInt("glow", 0);
+        shader.setInt("useLocalTex", 0);
+        shader.set("specularStrength", 0.0f);
+        shader.set("shininess", 32.0f);
         shader.setInt("underwater", under);
         shader.setInt("mirror", 0);
         shader.setInt("reflection", 1);        // texture unit 1
@@ -151,6 +172,8 @@ int main() {
 
         glm::vec3 lights[3] = {{-5.5f, 7.2f, 1.0f}, {5.5f, 7.2f, 1.0f}, subPos};
         shader.setArray("lightPos", lights, 3);
+        const auto& parkLights = park.lightPositions();
+        shader.setArray("parkLightPos", parkLights.data(), static_cast<int>(parkLights.size()));
 
         // ship lights: 4 on the cargo ship, 4 on the galleon, 1 searchlight
         ShipPainter cargoPaint{shader, cube, cyl, ball, cargoPlace};
@@ -190,8 +213,11 @@ int main() {
             cargo.draw(cargoPaint, now, night);
             galleon.draw(galleonPaint, now, night);
 
+            park.drawSolid(shader);                                  // garden, park, games
+
             // ---------- see-through things ----------
             jellyfish.draw(shader, ball, now);
+            park.drawTransparent(shader);
             if (night < 0.5f) drawSun(shader, ball, camera.position);
 
             shader.set("alpha", 1.0f);

@@ -9,7 +9,11 @@ uniform vec3 cameraPos;
 uniform float time;
 uniform sampler2D tex;
 uniform int useTex;          // 0 = plain color, 1 = use the texture
+uniform int useLocalTex;     // 1 = project the texture in the moving object's local space
 uniform vec3 lightPos[3];    // 2 lamp posts + the submarine lamp
+uniform vec3 parkLightPos[12];
+uniform float specularStrength;
+uniform float shininess;
 
 const vec3 lightColor[3] = vec3[3](vec3(1.0, 0.9, 0.6), vec3(1.0, 0.9, 0.6), vec3(1.0, 0.8, 0.4));
 uniform float surfaceY;
@@ -31,14 +35,17 @@ void main() {
     if (worldPos.y < clipY) discard;
     if (glow == 1) { result = vec4(color, alpha); return; }
     vec3 normal = normalize(cross(dFdx(worldPos), dFdy(worldPos)));
+    vec3 viewDir = normalize(cameraPos - worldPos);
+    if (dot(normal, viewDir) < 0.0) normal = -normal;
 
     // 1. base color (with texture if asked)
     vec3 base = color;
     if (useTex == 1) {
         vec2 uv;
-        if (abs(normal.y) > 0.7)                uv = worldPos.xz;
-        else if (abs(normal.x) > abs(normal.z)) uv = worldPos.zy;
-        else                                    uv = worldPos.xy;
+        vec3 texturePos = useLocalTex == 1 ? localPos : worldPos;
+        if (abs(normal.y) > 0.7)                uv = texturePos.xz;
+        else if (abs(normal.x) > abs(normal.z)) uv = texturePos.zy;
+        else                                    uv = texturePos.xy;
         base *= texture(tex, uv * 0.25).rgb;
     }
 
@@ -61,13 +68,41 @@ void main() {
     vec3 sunDir = normalize(vec3(0.4, 1.0, 0.3));
     vec3 light = mix(vec3(0.55 + 0.45 * abs(dot(normal, sunDir))),
                      vec3(0.10, 0.13, 0.22) * (1.0 + abs(dot(normal, sunDir))), night);
+    float specular = specularStrength * (1.0 - night) *
+        pow(max(dot(reflect(-sunDir, normal), viewDir), 0.0), shininess);
 
     // 3. lamps: closer = brighter
     vec3 lamps = vec3(0.0);
     for (int i = 0; i < 3; i++) {
         vec3 toLight = lightPos[i] - worldPos;
         float d = length(toLight);
-        lamps += lightColor[i] * abs(dot(normal, toLight / d)) / (1.0 + 0.02 * d * d);
+        vec3 lightDir = toLight / d;
+        float attenuation = 1.0 + 0.02 * d * d;
+        lamps += lightColor[i] * abs(dot(normal, lightDir)) / attenuation;
+        specular += specularStrength *
+            pow(max(dot(reflect(-lightDir, normal), viewDir), 0.0), shininess) / attenuation;
+    }
+    for (int i = 0; i < 12; i++) {
+        vec3 toLight = parkLightPos[i] - worldPos;
+        float d = length(toLight);
+        vec3 lightDir = toLight / d;
+        bool entranceLight = i >= 8 && i < 10;
+        bool boothLight = i >= 10;
+        float attenuation = 1.0 + (entranceLight ? 0.015 : 0.10) * d * d;
+        float intensity = entranceLight ? 2.5 : (boothLight ? 0.12 : 1.8);
+        vec3 tint = entranceLight ? vec3(1.0, 0.86, 0.66) :
+                    (boothLight ? vec3(1.0, 0.72, 0.48) : vec3(1.0, 0.78, 0.48));
+        float diffuse = abs(dot(normal, lightDir));
+        float beamMask = 1.0;
+        if (entranceLight) {
+            vec3 beamDirection = vec3(0.0, -1.0, 0.0);
+            beamMask = smoothstep(0.82, 0.96, dot(-lightDir, beamDirection));
+            diffuse = max(dot(normal, lightDir), 0.0) * beamMask;
+        }
+        lamps += tint * intensity * diffuse / attenuation;
+        float specularScale = entranceLight ? 0.35 : (boothLight ? 0.65 : 0.2);
+        specular += specularStrength * specularScale * beamMask *
+            pow(max(dot(reflect(-lightDir, normal), viewDir), 0.0), shininess) / attenuation;
     }
 
     // ship lights (much stronger at night)
@@ -82,7 +117,7 @@ void main() {
     float cone = smoothstep(0.96, 0.99, dot(normalize(fromSpot), spotDir));
     lamps += vec3(1.0, 0.97, 0.85) * cone * night * 3.0 / (1.0 + 0.001 * dot(fromSpot, fromSpot));
 
-    vec3 lit = base * (light + lamps);
+    vec3 lit = base * (light + lamps) + vec3(specular);
 
     // shiny highlight on the ships (Blinn-Phong)
     if (detail > 0 && detail < 4) {
