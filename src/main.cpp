@@ -8,6 +8,7 @@
 #include "physics/Solids.h"
 #include "core/Shader.h"
 #include "vehicles/Submarine.h"
+#include "vehicles/SubCollision.h"
 #include "vehicles/Puffer.h"
 #include "vehicles/ShellBoat.h"
 #include "vehicles/CargoShip.h"
@@ -19,7 +20,9 @@
 #include "world/Sun.h"
 #include "world/Jellyfish.h"
 #include "world/Reflection.h"
+#include "world/Bubbles.h"
 #include "amusement/AmusementPark.h"
+#include "world/Audio.h"       // keep last
 
 // angle that turns a boat's front (+x) toward its direction of travel (dx, dz)
 static float heading(float dx, float dz) { return (float)std::atan2(-dz, dx); }
@@ -27,6 +30,18 @@ static float heading(float dx, float dz) { return (float)std::atan2(-dz, dx); }
 // a place in the world with a direction to face
 static glm::mat4 placeAt(glm::vec3 pos, float angle) {
     return glm::rotate(glm::translate(glm::mat4(1.0f), pos), angle, glm::vec3(0, 1, 0));
+}
+
+// the highest sand under the whole submarine (nose, middle, tail and both sides)
+static float groundUnderSub(glm::vec3 pos, float angle) {
+    glm::mat4 place = placeAt(pos, angle);
+    float highest = seabedHeight(pos.x, pos.z);
+    for (float x : {-2.8f, 0.0f, 2.5f})
+        for (float z : {-1.2f, 0.0f, 1.2f}) {
+            glm::vec3 p(place * glm::vec4(x, 0.0f, z, 1.0f));
+            highest = glm::max(highest, (float)seabedHeight(p.x, p.z));
+        }
+    return highest;
 }
 
 int main() {
@@ -61,6 +76,8 @@ int main() {
     Galleon galleon;
     Jellyfish jellyfish;
     Reflection reflection;
+    Bubbles bubbles;
+    Audio audio;
 
     Camera camera;
     camera.solids = harborSolids();
@@ -78,10 +95,13 @@ int main() {
     bool sitting = false;        // in the submarine seat?
     float lastSubAng = 0.0f;
     glm::vec3 manualSubPos(0.0f);
+    glm::vec3 subVelocity(0.0f); // where the submarine is sliding to
     float manualSubAng = 0.0f;
     bool manualSubInitialized = false;
     float night = 0.0f;          // 0 = day, 1 = night (press N)
     bool nWasDown = false;
+    bool headlights = false;     // submarine headlights (press L)
+    bool lWasDown = false;
     bool interactWasDown = false;   // F key edge detection
     float lastTime = (float)glfwGetTime();
 
@@ -97,6 +117,9 @@ int main() {
         bool nDown = glfwGetKey(window, GLFW_KEY_N) == GLFW_PRESS;
         if (nDown && !nWasDown) night = 1.0f - night;
         nWasDown = nDown;
+        bool lDown = glfwGetKey(window, GLFW_KEY_L) == GLFW_PRESS;
+        if (lDown && !lWasDown) headlights = !headlights;
+        lWasDown = lDown;
         camera.movers.clear();
         buoys.update(camera.position, dt);
         park.update(dt);
@@ -143,6 +166,7 @@ int main() {
 
             float driveDt = glm::min(dt, 0.05f);
             float speed = down(GLFW_KEY_LEFT_SHIFT) ? 18.0f : 10.0f;
+            bool drifting = down(GLFW_KEY_Q);
 
             float throttle = (down(GLFW_KEY_W) ? 1.0f : 0.0f)
                            - (down(GLFW_KEY_S) ? 1.0f : 0.0f);
@@ -151,16 +175,47 @@ int main() {
             float vertical = (down(GLFW_KEY_SPACE) ? 1.0f : 0.0f)
                            - (down(GLFW_KEY_LEFT_CONTROL) ? 1.0f : 0.0f);
 
+            // remember the last safe spot
+            glm::vec3 oldPos = manualSubPos;
+            float oldAng = manualSubAng;
+
+            // drifting turns faster
+            manualSubAng -= steering * (drifting ? 2.2f : 1.0f) * driveDt;
+
             // Submarine nose is local +X.
             glm::vec3 forward(std::cos(manualSubAng), 0.0f,
                              -std::sin(manualSubAng));
 
-            manualSubPos += forward * throttle * speed * driveDt;
-            manualSubAng -= steering * 1.0f * driveDt;
+            // split the speed into "forward" and "sideways"
+            float ahead = glm::dot(subVelocity, forward);
+            glm::vec3 sideways = subVelocity - forward * ahead;
+
+            ahead += (throttle * speed - ahead) * glm::min(1.0f, 2.0f * driveDt);
+            float grip = drifting ? 0.4f : 4.0f;     // low grip = long slide
+            sideways *= std::exp(-grip * driveDt);
+
+            subVelocity = forward * ahead + sideways;
+            manualSubPos += subVelocity * driveDt;
             manualSubPos.y += vertical * 7.0f * driveDt;
 
-            float floorY = seabedHeight(manualSubPos.x, manualSubPos.z) + 2.0f;
-            manualSubPos.y = glm::clamp(manualSubPos.y, floorY, LAGOON_Y - 1.0f);
+            // bump into the boats (position, angle, back, front, half width)
+            for (const Hull& h : { Hull{fishPos,    fishAng,     -2.0f,  2.0f, 1.5f},
+                                   Hull{shellPos,   shellAng,    -3.0f,  3.0f, 2.0f},
+                                   Hull{galleonPos, galleonAng,  -9.5f, 13.0f, 3.7f},
+                                   Hull{cargoPos,   cargoAng,   -15.0f, 19.0f, 5.2f} })
+                collide(manualSubPos, manualSubAng, subVelocity, h);
+
+            // never go through the sand
+            float floorY = groundUnderSub(manualSubPos, manualSubAng) + 1.5f;
+            bool tooShallow = floorY > LAGOON_Y - 1.0f &&
+                              floorY > groundUnderSub(oldPos, oldAng) + 1.5f;
+            if (tooShallow) {                        // hit the beach: stop
+                manualSubPos = oldPos;
+                manualSubAng = oldAng;
+                subVelocity = glm::vec3(0.0f);
+                floorY = groundUnderSub(oldPos, oldAng) + 1.5f;
+            }
+            manualSubPos.y = glm::max(glm::min(manualSubPos.y, LAGOON_Y - 1.0f), floorY);
 
             subPos = manualSubPos;
             subAng = manualSubAng;
@@ -184,6 +239,7 @@ int main() {
             sitting = true;
             manualSubPos = subPos;
             manualSubAng = subAng;
+            subVelocity = glm::vec3(0.0f);
             manualSubInitialized = true;
             camera.lookAt(-glm::degrees(subAng), -10.0f);
             lastSubAng = subAng;
@@ -200,6 +256,13 @@ int main() {
             camera.sit(seat, -glm::degrees(subAng - lastSubAng));
             lastSubAng = subAng;
         }
+
+        // bubbles and sound
+        float subSpeed = sitting ? glm::length(subVelocity) : 0.0f;
+        bubbles.update(subPlace, subSpeed, dt, LAGOON_Y);
+        audio.underwater = camera.position.y < SURFACE;
+        audio.driving = sitting;
+        audio.speed = subSpeed;
 
         // big ships roll gently on the water
         cargoPlace   = glm::rotate(cargoPlace,   0.012f * std::sin(now * 0.7f), glm::vec3(1, 0, 0));
@@ -251,6 +314,15 @@ int main() {
         const auto& parkLights = park.lightPositions();
         shader.setArray("parkLightPos", parkLights.data(), static_cast<int>(parkLights.size()));
 
+        // submarine headlights: they move and turn with the submarine
+        glm::vec3 headPos[2] = {
+            glm::vec3(subPlace * glm::vec4(2.6f, -0.45f, -0.7f, 1.0f)),
+            glm::vec3(subPlace * glm::vec4(2.6f, -0.45f,  0.7f, 1.0f))
+        };
+        shader.setInt("headOn", headlights);
+        shader.setArray("headPos", headPos, 2);
+        shader.set("headDir", glm::normalize(glm::vec3(subPlace * glm::vec4(1.0f, -0.12f, 0.0f, 0.0f))));
+
         // ship lights: 4 on the cargo ship, 4 on the galleon, 1 searchlight
         ShipPainter cargoPaint{shader, cube, cyl, ball, cargoPlace};
         ShipPainter galleonPaint{shader, cube, cyl, ball, galleonPlace};
@@ -287,7 +359,7 @@ int main() {
 
             props.draw(shader, cube, ball, cyl, now, buoys.pos);
             if (!hideSubmarine)
-                sub.draw(shader, cube, ball, cyl, subPlace, now, hatch);
+                sub.draw(shader, cube, ball, cyl, subPlace, now, hatch, headlights);
             puffer.draw(shader, cube, ball, fishPlace, now);
             shellBoat.draw(shader, cube, ball, shellPlace, now);
             cargo.draw(cargoPaint, now, night);
@@ -343,6 +415,7 @@ int main() {
         reflection.bind(1);
         glUniform2f(shader.location("screenSize"), float(width), float(height));
         drawWorld();
+        bubbles.draw(shader, ball);
         // no floating water bits while we are inside the submarine
         glm::vec3 inSub = glm::vec3(glm::inverse(subPlace) * glm::vec4(camera.position, 1.0f));
         bool dry = glm::length(inSub / glm::vec3(2.5f, 1.2f, 1.2f)) < 1.0f;

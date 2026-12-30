@@ -25,11 +25,14 @@ uniform vec3 shipPos[8];    // lights on the ships
 uniform vec3 shipColor[8];
 uniform vec3 spotPos;       // the searchlight
 uniform vec3 spotDir;
+uniform int headOn;         // 1 = submarine headlights are on
+uniform vec3 headPos[2];
+uniform vec3 headDir;
 uniform float clipY;        // hide everything lower than this (used by the mirror pass)
 uniform int underwater;     // is the real camera inside the ocean?
 uniform int mirror;         // 1 = this is the water that reflects
-uniform int cutSub;
-uniform int eyeCutout;  // 1 = cut the two front eye openings         // 1 = no water inside the submarine
+uniform int cutSub;         // 1 = no water inside the submarine
+uniform int eyeCutout;      // 1 = cut the two front eye openings
 uniform mat4 toSub;         // turns a world position into the submarine's space
 uniform sampler2D reflection;
 uniform vec2 screenSize;
@@ -78,10 +81,10 @@ void main() {
     if (detail == 3) base *= 0.82 + 0.18 * step(0.5, fract((q.x + q.z) * 2.5));   // ribs
     if (detail == 4) base *= 1.0 - 0.18 * step(0.92, fract(q.z * 1.1));           // cloth seams
 
-    // 2. sun (or weak blue moon) + ambient
+    // 2. sun (or blue moon) + ambient
     vec3 sunDir = normalize(vec3(0.4, 1.0, 0.3));
     vec3 light = mix(vec3(0.55 + 0.45 * abs(dot(normal, sunDir))),
-                     vec3(0.10, 0.13, 0.22) * (1.0 + abs(dot(normal, sunDir))), night);
+                     vec3(0.22, 0.30, 0.48) * (1.0 + abs(dot(normal, sunDir))), night);
     float specular = specularStrength * (1.0 - night) *
         pow(max(dot(reflect(-sunDir, normal), viewDir), 0.0), shininess);
 
@@ -131,6 +134,21 @@ void main() {
     float cone = smoothstep(0.96, 0.99, dot(normalize(fromSpot), spotDir));
     lamps += vec3(1.0, 0.97, 0.85) * cone * night * 3.0 / (1.0 + 0.001 * dot(fromSpot, fromSpot));
 
+    // submarine headlights: two wide, strong spotlights
+    float inBeam = 0.0;
+    if (headOn == 1) {
+        for (int i = 0; i < 2; i++) {
+            vec3 toLight = headPos[i] - worldPos;
+            float d = length(toLight);
+            vec3 lightDir = toLight / d;
+            float beam = smoothstep(0.75, 0.95, dot(-lightDir, headDir));   // soft edge
+            float diffuse = max(dot(normal, lightDir), 0.0);
+            float power = beam / (1.0 + 0.001 * d * d);
+            lamps += vec3(1.0, 0.95, 0.7) * power * (0.6 + 0.4 * diffuse) * 2.5;
+            inBeam = max(inBeam, power);
+        }
+    }
+
     vec3 lit = base * (light + lamps) + vec3(specular);
 
     // shiny highlight on the ships (Blinn-Phong)
@@ -148,8 +166,9 @@ void main() {
     // 5. fog: water color if the CAMERA is inside the ocean, thin haze if it is above
     float dist = distance(worldPos, cameraPos);
     vec3  fogColor  = underwater == 1 ? vec3(0.10, 0.45, 0.65) : vec3(0.25, 0.45, 0.60);
-    fogColor *= 1.0 - 0.85 * night;
+    fogColor *= 1.0 - 0.75 * night;
     float fog       = 1.0 - exp(-dist * (underwater == 1 ? 0.012 : 0.003));
+    fog *= 1.0 - 0.8 * inBeam;      // headlights cut through the fog
 
     // seen from above: dim the scene, and the deeper something is, the more sea-blue it gets
     if (underwater == 0) {
