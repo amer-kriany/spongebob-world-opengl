@@ -28,12 +28,13 @@ PineappleHouse::PineappleHouse(glm::vec3 origin)
 // ---------- behaviour ----------
 
 void PineappleHouse::update(float dt, float time, glm::vec3 eye, glm::vec3 forward) {
-    const glm::vec3 local = eye - m_origin;
+    const glm::vec3 local = glm::vec3(glm::inverse(m_canvas.place()) * glm::vec4(eye, 1.0f));
+    const glm::vec3 look = glm::transpose(glm::mat3(m_canvas.place())) * forward;
     m_doors.update(dt, local);
     m_kitchen.update(dt, local);
-    m_furniture.update(local, forward);
+    m_furniture.update(local, look);
     m_dog.update(dt, local);
-    chooseAction(local, forward);
+    chooseAction(local, look);
     compose(time);
 }
 
@@ -264,10 +265,8 @@ void PineappleHouse::drawTransparent(const Shader& shader, glm::vec3 eye) const 
 }
 
 void PineappleHouse::drawMirror(const Shader& shader) const {
-    m_renderer.drawMirror(
-        shader,
-        m_origin + glm::vec3(house::kMirrorX, 1.6f, 4.2f)
-    );
+    const glm::vec4 center = m_canvas.place() * glm::vec4(house::kMirrorX, 1.6f, 4.2f, 1.0f);
+    m_renderer.drawMirror(shader, glm::vec3(center));
 }
 
 void PineappleHouse::drawHint(const Shader& shader, float aspect) const {
@@ -277,13 +276,10 @@ void PineappleHouse::drawHint(const Shader& shader, float aspect) const {
 }
 
 bool PineappleHouse::mirrorVisible(glm::vec3 eye) const {
-    const glm::vec3 p = eye - m_origin;
-
-    return p.x < house::kMirrorX - 0.05f &&
-           p.y < 6.0f &&
-           std::hypot(p.x, p.z) < kWallInner;
+    const glm::vec3 p = glm::vec3(glm::inverse(m_canvas.place()) * glm::vec4(eye, 1.0f));
+    return p.x < house::kMirrorX - 0.05f && p.y < 6.0f && std::hypot(p.x, p.z) < kWallInner;
 }
 
-float PineappleHouse::mirrorPlaneX() const {
-    return m_origin.x + house::kMirrorX;
+float PineappleHouse::mirrorPlaneX() const {   // now a Z position in the world
+    return m_origin.z - house::kMirrorX;
 }

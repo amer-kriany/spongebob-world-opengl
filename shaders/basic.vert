@@ -7,7 +7,7 @@ uniform float time;
 uniform float waves;   // 0 = still, more = wavier
 
 out vec3 worldPos;
-out vec3 localPos;   // position on the object itself, so patterns move with it
+out vec3 localPos;     // position on the object, so patterns move with it
 
 void main() {
     vec4 p = model * vec4(aPos, 1.0);

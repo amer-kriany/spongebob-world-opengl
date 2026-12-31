@@ -12,7 +12,7 @@ namespace house {
 void HouseLights::upload(const Shader& shader, glm::vec3 origin) const {
     auto send = [&](const char* name, const std::vector<glm::vec3>& local) {
         std::vector<glm::vec3> world;
-        for (const glm::vec3& p : local) world.push_back(origin + p);
+       for (const glm::vec3& p : local) world.push_back(origin + glm::vec3(p.z, p.y, -p.x));
         shader.setArray(name, world.data(), static_cast<int>(world.size()));
     };
     send("houseLightPos", m_room);

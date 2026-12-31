@@ -622,224 +622,76 @@ private:
     // Street
     // ---------------------------------------------------------
 
-    void buildStreet(
-        const glm::mat4& m,
-        float gateX,
-        float gateZ,
-        float parkMinZ,
-        float parkMaxZ
-    ) {
-        const glm::vec3 road(0.22f, 0.25f, 0.29f);
-        const glm::vec3 paint(0.98f, 0.96f, 0.82f);
-        const glm::vec3 sidewalk(0.76f, 0.74f, 0.68f);
-        const glm::vec3 curb(0.88f, 0.85f, 0.77f);
-        const glm::vec3 pole(0.12f, 0.17f, 0.22f);
-        const glm::vec3 lampWarm(1.0f, 0.78f, 0.32f);
-        const glm::vec3 lampCore(1.0f, 0.96f, 0.72f);
+    // ---------------------------------------------------------
+    // Streets: harbor <-> big house <-> park <-> houses
+    // ---------------------------------------------------------
 
-        constexpr float roadY = 0.08f;
-        constexpr float streetZ = 12.0f;
-        constexpr float streetWidth = 7.2f;
-        constexpr float streetLength = 60.0f;
-        constexpr float parkRoadWidth = 7.2f;
+    void buildStreet(const glm::mat4& m, float gateX, float gateZ, float, float) {
+        const glm::mat4 world = glm::translate(glm::mat4(1.0f), {0.0f, GROUND_Y, 0.0f});
 
-        const glm::mat4 worldToLocal = glm::inverse(m);
+        // 1. key places (x, z)
+        const float parkX   = gateX + 8.0f;      // road beside the park
+        const float housesX = m[3].x;            // middle house
+        const float housesZ = m[3].z - 12.0f;    // road in front of the houses
+        const float mainZ   = 14.0f;             // main avenue near the sea
+        const float bigX    = 30.0f;             // big pineapple house
 
-        auto localPoint = [&](float worldX, float worldZ) {
-            glm::vec4 p = worldToLocal *
-                glm::vec4(worldX, GROUND_Y, worldZ, 1.0f);
+        // 2. every road is one straight line: from -> to
+        struct Road { glm::vec2 from, to; };
+       const std::vector<Road> roads = {
+    {{0.0f, 7.0f},          {0.0f, 40.0f}},               // harbor
+    {{parkX, mainZ},        {0.0f, mainZ}},               // main avenue
+    {{0.0f, 40.0f},         {8.5f, 40.0f}},               // big house gate
+    {{parkX, mainZ},        {parkX, housesZ}},            // beside the park
+    {{gateX + 3.0f, gateZ}, {parkX, gateZ}},              // park gate
+    {{parkX, housesZ},      {housesX + 28.0f, housesZ}}   // houses
+};
 
-            return glm::vec3(p);
+        // 3. flat slab covering one road
+        auto slab = [&](const Road& r, float width, float y, glm::vec3 color) {
+            const glm::vec2 middle = (r.from + r.to) * 0.5f;
+            const glm::vec2 size = glm::abs(r.to - r.from) + width;
+            add(CUBE, world, {middle.x, y, middle.y}, {size.x, 0.1f, size.y}, color);
         };
 
-        // Main residential street.
-        add(
-            CUBE, m,
-            {0.0f, roadY, streetZ},
-            {streetLength, 0.16f, streetWidth},
-            road
-        );
+        // sidewalks first, asphalt on top: crossings join cleanly
+        for (const Road& r : roads) slab(r, 9.0f, 0.05f, {0.76f, 0.74f, 0.68f});
+        for (const Road& r : roads) slab(r, 6.0f, 0.08f, {0.22f, 0.25f, 0.29f});
 
-        // Residential sidewalks and curbs.
-        for (float side : {-1.0f, 1.0f}) {
-            const float edge =
-                streetZ + side * (streetWidth * 0.5f + 1.25f);
+        // 4. dashed center line, skipped inside crossings
+        for (size_t i = 0; i < roads.size(); i++) {
+            const Road& r = roads[i];
+            const float length = glm::distance(r.from, r.to);
+            const glm::vec2 dir = (r.to - r.from) / length;
+            const glm::vec2 dash = glm::abs(dir) * 1.8f + 0.16f;
 
-            add(
-                CUBE, m,
-                {0.0f, 0.11f, edge},
-                {streetLength, 0.22f, 2.5f},
-                sidewalk
-            );
+            for (float d = 2.0f; d < length - 1.0f; d += 4.0f) {
+                const glm::vec2 p = r.from + dir * d;
 
-            add(
-                CUBE, m,
-                {0.0f, 0.14f, streetZ + side * streetWidth * 0.5f},
-                {streetLength, 0.28f, 0.28f},
-                curb
-            );
+                bool crossing = false;
+                for (size_t j = 0; j < roads.size(); j++) {
+                    const glm::vec2 low  = glm::min(roads[j].from, roads[j].to) - 3.5f;
+                    const glm::vec2 high = glm::max(roads[j].from, roads[j].to) + 3.5f;
+                    if (j != i && p.x > low.x && p.x < high.x && p.y > low.y && p.y < high.y)
+                        crossing = true;
+                }
+
+                if (!crossing)
+                    add(CUBE, world, {p.x, 0.135f, p.y}, {dash.x, 0.01f, dash.y}, {0.98f, 0.96f, 0.82f});
+            }
         }
 
-        // Centre markings.
-        for (int i = -6; i <= 6; ++i) {
-            add(
-                CUBE, m,
-                {i * 4.35f, 0.166f, streetZ},
-                {2.15f, 0.025f, 0.16f},
-                paint
-            );
-        }
-
-        // Road running alongside the entire park.
-        const float parkRoadWorldX = gateX + 8.0f;
-
-        const float roadStartZ = parkMinZ - 10.0f;
-        const float roadEndZ = parkMaxZ + 10.0f;
-
-        const float roadCenterZ = (roadStartZ + roadEndZ) * 0.5f;
-        const float roadLength = roadEndZ - roadStartZ;
-
-        const glm::vec3 parkRoadCenter =
-            localPoint(parkRoadWorldX, roadCenterZ);
-
-        add(
-            CUBE, m,
-            {parkRoadCenter.x, roadY, parkRoadCenter.z},
-            {parkRoadWidth, 0.16f, roadLength},
-            road
-        );
-
-        // Sidewalks and curbs alongside the park road.
-        for (float side : {-1.0f, 1.0f}) {
-            const float sidewalkWorldX =
-                parkRoadWorldX + side * (parkRoadWidth * 0.5f + 1.25f);
-
-            const glm::vec3 sidewalkCenter =
-                localPoint(sidewalkWorldX, roadCenterZ);
-
-            add(
-                CUBE, m,
-                {sidewalkCenter.x, 0.11f, sidewalkCenter.z},
-                {2.5f, 0.22f, roadLength},
-                sidewalk
-            );
-
-            const float curbWorldX =
-                parkRoadWorldX + side * parkRoadWidth * 0.5f;
-
-            const glm::vec3 curbCenter =
-                localPoint(curbWorldX, roadCenterZ);
-
-            add(
-                CUBE, m,
-                {curbCenter.x, 0.14f, curbCenter.z},
-                {0.28f, 0.28f, roadLength},
-                curb
-            );
-        }
-
-        // Corner connecting the park-side road to the park entrance.
-        const float entranceRoadLength = 8.0f;
-        const float entranceRoadCenterX =
-            gateX + entranceRoadLength * 0.5f;
-
-        const glm::vec3 entranceCenter =
-            localPoint(entranceRoadCenterX, gateZ);
-
-        add(
-            CUBE, m,
-            {entranceCenter.x, roadY, entranceCenter.z},
-            {entranceRoadLength + 0.5f, 0.16f, parkRoadWidth},
-            road
-        );
-
-        // Corner curb details.
-        for (float side : {-1.0f, 1.0f}) {
-            const glm::vec3 curbCenter =
-                localPoint(
-                    entranceRoadCenterX,
-                    gateZ + side * parkRoadWidth * 0.5f
-                );
-
-            add(
-                CUBE, m,
-                {curbCenter.x, 0.14f, curbCenter.z},
-                {entranceRoadLength, 0.28f, 0.28f},
-                curb
-            );
-        }
-
-        // Street lamps.
-        auto lamp = [&](float worldX, float worldZ) {
-            const glm::vec3 p = localPoint(worldX, worldZ);
-
-            add(
-                CYL, m,
-                {p.x, 2.35f, p.z},
-                {0.24f, 4.7f, 0.24f},
-                pole
-            );
-
-            glm::mat4 arm = glm::translate(
-                m,
-                glm::vec3(p.x + 0.48f, 4.55f, p.z)
-            );
-
-            arm = glm::rotate(
-                arm,
-                glm::radians(90.0f),
-                glm::vec3(0, 0, 1)
-            );
-
-            add(
-                CYL, arm,
-                {0, 0, 0},
-                {0.16f, 0.95f, 0.16f},
-                pole
-            );
-
-            add(
-                CYL, m,
-                {p.x + 0.88f, 4.32f, p.z},
-                {0.16f, 0.52f, 0.16f},
-                pole
-            );
-
-            add(
-                BALL, m,
-                {p.x + 0.88f, 4.02f, p.z},
-                {0.78f, 0.78f, 0.78f},
-                lampWarm, PLAIN, 1.0f, true
-            );
-
-            add(
-                BALL, m,
-                {p.x + 0.88f, 4.02f, p.z},
-                {0.38f, 0.38f, 0.38f},
-                lampCore, PLAIN, 1.0f, true
-            );
-
-            invisible(
-                m,
-                {p.x, 2.35f, p.z},
-                {0.34f, 4.7f, 0.34f}
-            );
+        // 5. street lamps
+        auto lamp = [&](float x, float z) {
+            const glm::vec3 pole(0.12f, 0.17f, 0.22f);
+            add(CYL,  world, {x, 2.35f, z}, {0.24f, 4.7f, 0.24f}, pole);
+            add(BALL, world, {x, 4.9f, z},  {0.75f, 0.75f, 0.75f}, {1.0f, 0.85f, 0.45f}, PLAIN, 1.0f, true);
+            invisible(world, {x, 2.35f, z}, {0.34f, 4.7f, 0.34f});
         };
 
-        // Lamps along the residential street.
-        for (float localX : {-25.0f, -9.0f, 9.0f, 25.0f}) {
-            glm::vec4 world =
-                m * glm::vec4(localX, 0.0f, streetZ - 5.2f, 1.0f);
-
-            lamp(world.x, world.z);
-        }
-
-        // Lamps along the road beside the park.
-        for (float worldZ = roadStartZ + 8.0f;
-             worldZ < roadEndZ;
-             worldZ += 20.0f) {
-            lamp(parkRoadWorldX + 5.5f, worldZ);
-        }
+        for (float x : {-28.0f, -14.0f, 14.0f, 22.0f}) lamp(x, mainZ + 5.2f);
+        for (float z = mainZ + 14.0f; z < housesZ - 8.0f; z += 20.0f) lamp(parkX + 5.2f, z);
+        for (float x : {-25.0f, -9.0f, 9.0f, 25.0f}) lamp(housesX + x, housesZ - 5.2f);
     }
 
     // ---------------------------------------------------------
