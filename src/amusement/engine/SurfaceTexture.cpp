@@ -7,7 +7,7 @@
 namespace amusement {
 namespace {
     constexpr int kSize = 256;
-    constexpr int kTextureCount = 5;   // Grass, Paving, Stone, Wood, Sand
+    constexpr int kTextureCount = 10;  // Grass, Paving, Stone, Wood, Sand, Fabric, Leather, Ceramic, Plastic, Steel
 
     struct Rgb { float r, g, b; };
 
@@ -88,15 +88,68 @@ namespace {
         return {0.88f * s, 0.80f * s, 0.62f * s};
     }
 
+    // Fine woven fabric: two interlaced thread directions plus restrained fibre variation.
+    Rgb fabric(int x, int y)
+    {
+        const float u = static_cast<float>(x) / kSize;
+        const float v = static_cast<float>(y) / kSize;
+        const float warp = 0.94f + 0.06f * wave(32.0f * u);
+        const float weft = 0.94f + 0.06f * wave(32.0f * v + 0.35f);
+        const float fibre = 0.94f + 0.06f * noise(x, y, 11);
+        const float tone = warp * weft * fibre;
+        return {tone, tone, tone};
+    }
+
+    Rgb leather(int x, int y)
+    {
+        const float u = float(x) / kSize, v = float(y) / kSize;
+        const float pores = 0.94f + 0.06f * noise(x / 3, y / 3, 17);
+        const float grain = 0.96f + 0.04f * wave(18.0f * u + 2.0f * wave(5.0f * v));
+        const float seam = (x % 96 < 2 || y % 96 < 2) ? 0.78f : 1.0f;
+        const float t = pores * grain * seam;
+        return {0.48f * t, 0.24f * t, 0.12f * t};
+    }
+
+    Rgb ceramic(int x, int y)
+    {
+        const float speck = 0.97f + 0.03f * noise(x, y, 19);
+        const float glaze = 0.98f + 0.02f * wave(float(y) / kSize * 8.0f);
+        const float t = speck * glaze;
+        return {0.90f * t, 0.88f * t, 0.80f * t};
+    }
+
+    Rgb plastic(int x, int y)
+    {
+        const float u = float(x) / kSize, v = float(y) / kSize;
+        const float mould = 0.94f + 0.06f * wave(v * 48.0f);
+        const float fleck = 0.97f + 0.03f * noise(x, y, 23);
+        const float t = mould * fleck;
+        return {0.72f * t, 0.82f * t, 0.86f * t};
+    }
+
+    Rgb steel(int x, int y)
+    {
+        const float u = float(x) / kSize;
+        const float brushed = 0.90f + 0.10f * wave(u * 180.0f);
+        const float variation = 0.96f + 0.04f * noise(x / 2, y, 29);
+        const float t = brushed * variation;
+        return {0.72f * t, 0.78f * t, 0.82f * t};
+    }
+
     Rgb colorAt(TextureId kind, int x, int y)
     {
         switch (kind) {
-            case TextureId::Grass:  return grass(x, y);
-            case TextureId::Paving: return paving(x, y);
-            case TextureId::Stone:  return stone(x, y);
-            case TextureId::Wood:   return wood(x, y);
-            case TextureId::Sand:   return sand(x, y);
-            default:                return {1.0f, 1.0f, 1.0f};
+            case TextureId::Grass:   return grass(x, y);
+            case TextureId::Paving:  return paving(x, y);
+            case TextureId::Stone:   return stone(x, y);
+            case TextureId::Wood:    return wood(x, y);
+            case TextureId::Sand:    return sand(x, y);
+            case TextureId::Fabric:  return fabric(x, y);
+            case TextureId::Leather: return leather(x, y);
+            case TextureId::Ceramic: return ceramic(x, y);
+            case TextureId::Plastic: return plastic(x, y);
+            case TextureId::Steel:   return steel(x, y);
+            default:                 return {1.0f, 1.0f, 1.0f};
         }
     }
 
