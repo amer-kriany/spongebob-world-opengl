@@ -124,7 +124,7 @@ void HouseRenderer::drawTransparent(const Shader& shader, const HouseCanvas& can
 }
 
 void HouseRenderer::drawMirror(const Shader& shader, glm::vec3 center) const {
-    shader.set("model", glm::scale(glm::translate(glm::mat4(1.0f), center), glm::vec3(0.02f, 1.9f, 1.4f)));
+    shader.set("model", glm::scale(glm::translate(glm::mat4(1.0f), center), glm::vec3(1.4f, 1.9f, 0.02f)));
     shader.set("color", glm::vec3(0.6f, 0.7f, 0.75f));
     m_mirror.draw();
 }
