@@ -1,0 +1,19 @@
+SpongeBob World - neighbourhood street layout
+
+The existing three houses stay in a row, with their front doors facing the new
+residential boulevard. The boulevard has asphalt, raised curbs, sidewalks,
+center markings, pedestrian crossings, front paths, planted beds, and lamps.
+
+The road network connects three areas:
+1. The harbour entrance, through a paved apron and a northbound road.
+2. The residential boulevard, directly in front of all three houses.
+3. The amusement park, through a side street and a final short approach aligned
+   with the park gate.
+
+Only src/world/Houses.h was redesigned for the street layout. The existing
+src/main.cpp integration from the uploaded project is preserved.
+
+Build note: this environment does not have the OpenGL development libraries
+installed, so CMake configuration could not complete here. The source was
+checked for balanced braces and whitespace, but a full compile/runtime test
+still needs to be done on a machine with the project's OpenGL dependencies.

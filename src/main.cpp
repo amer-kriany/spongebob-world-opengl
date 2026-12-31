@@ -22,6 +22,7 @@
 #include "world/Reflection.h"
 #include "world/Bubbles.h"
 #include "amusement/AmusementPark.h"
+#include "world/Houses.h"
 #include "world/Audio.h"       // keep last
 
 // angle that turns a boat's front (+x) toward its direction of travel (dx, dz)
@@ -91,6 +92,10 @@ int main() {
     amusement::AmusementPark park({-76.0f, GROUND_Y, 82.0f}, 1.5708f);
     for (const Box& b : park.solids()) camera.solids.push_back(b);
 
+    // three houses beside the park (they find their place from the park's walls)
+    Houses houses(park.solids());
+    for (const Box& b : houses.solids()) camera.solids.push_back(b);
+
     float hatch = 0.0f;
     bool sitting = false;        // in the submarine seat?
     float lastSubAng = 0.0f;
@@ -124,14 +129,19 @@ int main() {
         buoys.update(camera.position, dt);
         park.update(dt);
         for (const Box& b : park.movers()) camera.movers.push_back(b);   // doors
+        houses.update(dt, camera.position);
+        for (const Box& b : houses.movers()) camera.movers.push_back(b); // house doors
 
         float target = glfwGetKey(window, GLFW_KEY_E) == GLFW_PRESS ? 100.0f : 0.0f;   // E opens the hatch
         hatch += (target - hatch) * glm::min(1.0f, 4.0f * dt);
 
-        // F opens / closes the nearest park door within reach
+        // F opens / closes the nearest park or house door within reach
         bool interactDown = glfwGetKey(window, GLFW_KEY_F) == GLFW_PRESS;
         bool pressedF = interactDown && !interactWasDown;
-        if (pressedF) park.interact(camera.position);
+        if (pressedF) {
+            park.interact(camera.position);
+            houses.interact(camera.position);
+        }
         interactWasDown = interactDown;
 
         // ---------- where the boats are right now ----------
@@ -366,6 +376,7 @@ int main() {
             galleon.draw(galleonPaint, now, night);
 
             park.drawSolid(shader);                                  // garden, park, games
+            houses.draw(shader, cube, ball, cyl, sand, wood);        // three houses
 
             // ---------- see-through things ----------
             jellyfish.draw(shader, ball, now);
