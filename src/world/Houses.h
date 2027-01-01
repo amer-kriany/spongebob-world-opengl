@@ -644,7 +644,9 @@ private:
     {{0.0f, 40.0f},         {8.5f, 40.0f}},               // big house gate
     {{parkX, mainZ},        {parkX, housesZ}},            // beside the park
     {{gateX + 3.0f, gateZ}, {parkX, gateZ}},              // park gate
-    {{parkX, housesZ},      {housesX + 28.0f, housesZ}}   // houses
+    {{parkX, housesZ},      {0.0f, housesZ}},              // houses
+    {{0.0f, 40.0f},         {0.0f, housesZ}},             // harbor road -> houses road
+    {{0.0f, 80.0f},         {12.0f, 80.0f}}               // restaurant door
 };
 
         // 3. flat slab covering one road
@@ -691,7 +693,8 @@ private:
 
         for (float x : {-28.0f, -14.0f, 14.0f, 22.0f}) lamp(x, mainZ + 5.2f);
         for (float z = mainZ + 14.0f; z < housesZ - 8.0f; z += 20.0f) lamp(parkX + 5.2f, z);
-        for (float x : {-25.0f, -9.0f, 9.0f, 25.0f}) lamp(housesX + x, housesZ - 5.2f);
+        for (float x : {-25.0f, -9.0f, 9.0f}) lamp(housesX + x, housesZ - 5.2f);
+        for (float z : {50.0f, 64.0f, 78.0f, 92.0f}) lamp(-5.2f, z);   // new street
     }
 
     // ---------------------------------------------------------

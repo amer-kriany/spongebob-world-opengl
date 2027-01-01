@@ -28,7 +28,9 @@
 
 #include "amusement/AmusementPark.h"
 #include "world/Houses.h"
+#include "world/CrabStreet.h"
 #include "house/PineappleHouse.h"
+#include "restaurant/CrabRestaurant.h"
 
 #include "world/Audio.h" // keep last
 #include <utility>
@@ -128,6 +130,13 @@ int main() {
     PineappleHouse house({30.0f, GROUND_Y, 40.0f});
     for (const Box& b : house.solids()) camera.solids.push_back(b);
 
+    // ---------- crab restaurant (Fadi) ----------
+    const glm::vec3 crabPlace(30.0f, GROUND_Y, 80.0f);
+    restaurant::CrabRestaurant crab(crabPlace, -1.5708f);   // door faces the park
+    for (const Box& b : crab.solids()) camera.solids.push_back(b);
+
+    CrabStreet street;
+
     // ---------- gameplay state ----------
     bool eWasDown = false;
     bool houseOwnsE = false;
@@ -165,7 +174,7 @@ int main() {
         if (glfwGetKey(window, GLFW_KEY_ESCAPE) == GLFW_PRESS)
             glfwSetWindowShouldClose(window, true);
 
-        camera.update(window, dt, !sitting);
+        camera.update(window, dt, !sitting && !crab.seated());
 
         bool nDown = glfwGetKey(window, GLFW_KEY_N) == GLFW_PRESS;
         if (nDown && !nWasDown) night = 1.0f - night;
@@ -184,6 +193,9 @@ int main() {
 
         houses.update(dt, camera.position);
         for (const Box& b : houses.movers()) camera.movers.push_back(b);
+
+        crab.update(dt, camera.position);
+        for (const Box& b : crab.movers()) camera.movers.push_back(b);
 
         // ---------- pineapple house ----------
         if (sitting) house.dropHeld();
@@ -212,6 +224,7 @@ int main() {
         if (pressedF) {
             park.interact(camera.position);
             houses.interact(camera.position);
+            crab.interact(camera);
         }
         interactWasDown = interactDown;
 
@@ -360,6 +373,7 @@ int main() {
         addSolids(shellSolids(shellPlace));
         addSolids(cargoSolids(cargoPlace));
         addSolids(galleonSolids(galleonPlace));
+        addSolids(street.solids(now));
 
         // ---------- screen ----------
         int width, height;
@@ -397,7 +411,9 @@ int main() {
         glm::vec3 lights[3] = {{-5.5f, 7.2f, 1.0f}, {5.5f, 7.2f, 1.0f}, subPos};
         shader.setArray("lightPos", lights, 3);
 
-        const auto& parkLights = park.lightPositions();
+        // the shader has one set of zone lights: use the zone we are closer to
+        bool nearCrab = glm::distance(camera.position, crabPlace) < 40.0f;
+        const auto& parkLights = nearCrab ? crab.lightPositions() : park.lightPositions();
         shader.setArray("parkLightPos", parkLights.data(), static_cast<int>(parkLights.size()));
 
         // ---------- submarine headlights ----------
@@ -465,10 +481,13 @@ int main() {
             park.drawSolid(shader);
             houses.draw(shader, cube, ball, cyl, sand, wood);
             house.drawSolid(shader);
+            crab.drawSolid(shader);
+            street.draw(shader, cube, cyl, now);
 
             // transparent things
             jellyfish.draw(shader, ball, now);
             park.drawTransparent(shader);
+            crab.drawTransparent(shader);
             house.drawTransparent(shader, camera.position);
 
             if (night < 0.5f)
