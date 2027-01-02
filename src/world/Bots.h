@@ -27,7 +27,7 @@ public:
         const glm::vec2 inside[] = {{31.0f, 80.0f}, {33.0f, 78.0f}, {32.5f, 82.5f}};    // restaurant hall
         for (glm::vec2 at : inside) watch(at, GROUND_Y + 0.2f, player, {-1, 0}, false);
 
-        const glm::vec2 dock[] = {{-4.5f, -6.5f}, {4.5f, -6.5f}, {1.0f, -0.8f}};        // watching the sea
+        const glm::vec2 dock[] = {{-4.5f, -6.5f}, {-4.5f, -3.5f}, {1.0f, -0.8f}};        // watching the sea
         for (glm::vec2 at : dock) add(at, 2.2f, {0, -1}, 0.0f, false);
 
         const glm::vec2 park[] = {{-66.0f, 72.0f}, {-66.0f, 92.0f}, {-86.0f, 72.0f}, {-86.0f, 92.0f}};
