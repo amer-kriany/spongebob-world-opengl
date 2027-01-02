@@ -15,6 +15,7 @@ struct Box {
 };
 
 // Free camera: WASD to move, mouse to look, Shift to go fast.
+// O = orbit mode: mouse circles around a point, W/S zooms.
 class Camera {
 public:
     glm::vec3 position{0.0f, 4.0f, 10.0f};
@@ -24,7 +25,19 @@ public:
 
     void update(GLFWwindow* window, float dt, bool allowMove = true) {
         look(window);
-        if (allowMove) move(window, dt);
+
+        // O turns orbit mode on and off (not while sitting)
+        bool oDown = glfwGetKey(window, GLFW_KEY_O) == GLFW_PRESS;
+        if (oDown && !oWasDown && allowMove) {
+            orbiting = !orbiting;
+            distance = 15.0f;
+            center = position + front() * distance;   // the point we look at now
+        }
+        oWasDown = oDown;
+
+        if (!allowMove) orbiting = false;             // sitting ends orbit mode
+        else if (orbiting) orbit(window, dt);
+        else move(window, dt);
     }
 
     // Sitting: stay at the seat, and turn together with the vehicle.
@@ -62,6 +75,12 @@ private:
     double lastY = 0;
     bool first = true;
 
+    // orbit mode
+    bool orbiting = false;
+    bool oWasDown = false;
+    glm::vec3 center{0.0f};
+    float distance = 15.0f;
+
     glm::vec3 front() const {
         float y = glm::radians(yaw);
         float p = glm::radians(pitch);
@@ -92,6 +111,18 @@ private:
 
         lastX = x;
         lastY = y;
+    }
+
+    // stay 'distance' away from the center, always facing it
+    void orbit(GLFWwindow* window, float dt) {
+        if (glfwGetKey(window, GLFW_KEY_W) == GLFW_PRESS) distance -= 15.0f * dt;
+        if (glfwGetKey(window, GLFW_KEY_S) == GLFW_PRESS) distance += 15.0f * dt;
+        distance = glm::clamp(distance, 3.0f, 60.0f);
+
+        position = center - front() * distance;
+
+        // never go under the sand
+        position.y = glm::max(position.y, seabedHeight(position.x, position.z) + 0.8f);
     }
 
     void move(GLFWwindow* window, float dt) {
