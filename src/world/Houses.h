@@ -691,10 +691,12 @@ private:
             invisible(world, {x, 2.35f, z}, {0.34f, 4.7f, 0.34f});
         };
 
-        for (float x : {-28.0f, -14.0f, 14.0f, 22.0f}) lamp(x, mainZ + 5.2f);
-        for (float z = mainZ + 14.0f; z < housesZ - 8.0f; z += 20.0f) lamp(parkX + 5.2f, z);
-        for (float x : {-25.0f, -9.0f, 9.0f}) lamp(housesX + x, housesZ - 5.2f);
-        for (float z : {50.0f, 64.0f, 78.0f, 92.0f}) lamp(-5.2f, z);   // new street
+        // all lamps: on the sidewalk (3.8 from the road middle), 18 apart
+        const float side = 3.8f;
+        for (float x : {-27.0f, -9.0f})                lamp(x, mainZ + side);      // avenue
+        for (float z : {32.0f, 50.0f, 68.0f, 86.0f})   lamp(parkX + side, z);      // park road
+        for (float x : {-27.0f, -9.0f})                lamp(x, housesZ - side);    // houses road
+        for (float z : {32.0f, 50.0f, 68.0f, 86.0f})   lamp(-side, z);             // new street
     }
 
     // ---------------------------------------------------------

@@ -46,7 +46,8 @@ private:
         glm::vec2 at = p[k] + dir * d;
 
         glm::mat4 m = glm::translate(glm::mat4(1), glm::vec3(at.x, GROUND_Y + 0.1f, at.y));
-        return glm::rotate(m, std::atan2(-dir.y, dir.x), glm::vec3(0, 1, 0));   // front = +X
+        m = glm::rotate(m, std::atan2(-dir.y, dir.x), glm::vec3(0, 1, 0));   // front = +X
+        return glm::scale(m, glm::vec3(1.3f));                              // car size
     }
 
     static void part(const Shader& shader, const Mesh& mesh, const glm::mat4& base,
