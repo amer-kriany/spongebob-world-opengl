@@ -1,6 +1,0 @@
-# ninja log v5
-1	13	0	/home/amer/spongebob-world-opengl/build/CMakeFiles/cmake.verify_globs	356208840be6fe9c
-13	72	1797549493511253226	CMakeFiles/app.dir/src/main.cpp.o	aa0551bb609a9d07
-14	334	1797549493772254067	CMakeFiles/app.dir/src/glad.c.o	f8a4bb25dd930a89
-334	372	1797549493811244292	app	1d0e90de7fa52d8
-1	10	0	/home/amer/spongebob-world-opengl/build/CMakeFiles/cmake.verify_globs	356208840be6fe9c
