@@ -16,11 +16,10 @@ inline const Block kTvCabinet      {{ 4.5f, 0.4f, -2.2f},  {0.7f, 0.8f, 2.0f}};
 inline const Block kKitchenCounter {{ 2.3f, 0.55f, 4.7f},  {2.4f, 1.1f, 0.8f}};
 inline const Block kFridge         {{ 4.5f, 1.2f, 2.4f},   {1.0f, 2.4f, 1.0f}};
 inline const Block kBed            {{-3.3f, 0.35f, 3.6f},  {1.7f, 0.7f, 2.8f}};
-inline const Block kWardrobe       {{-5.0f, 1.2f, 2.0f},   {0.8f, 2.4f, 1.4f}};
 
 inline const std::vector<Block>& solidBlocks() {
     static const std::vector<Block> blocks = {kPartitionLeft, kPartitionRight, kPartitionBack, kSofaSeat, kSofaBack,
-                                              kTvCabinet, kKitchenCounter, kFridge, kBed, kWardrobe};
+                                              kTvCabinet, kKitchenCounter, kFridge, kBed};
     return blocks;
 }
 

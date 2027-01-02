@@ -11,7 +11,7 @@ namespace house {
 void drawBedroom(HouseCanvas& canvas) {
     const Material wood = materials::wood(), darkWood = materials::darkWood(), gold = materials::gold();
     const Material fabricBlue = materials::fabricBlue(), fabricCream = materials::fabricCream();
-    for (const layout::Block* b : {&layout::kBed, &layout::kWardrobe}) canvas.box(b->center, b->size, darkWood);
+    canvas.box(layout::kBed.center, layout::kBed.size, darkWood);
 
     // Bedroom: distinct woven blanket, pillow, stitched seams, headboard and bedside drawers.
     canvas.box({-3.3f, 0.8f, 3.5f}, {1.6f, 0.2f, 2.5f}, fabricBlue);
