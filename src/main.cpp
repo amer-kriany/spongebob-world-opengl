@@ -28,7 +28,12 @@
 
 #include "amusement/AmusementPark.h"
 #include "world/Houses.h"
+#include "world/CrabStreet.h"
+#include "world/Rocket.h"
+#include "world/Bots.h"
+#include "world/ScreenText.h"
 #include "house/PineappleHouse.h"
+#include "restaurant/CrabRestaurant.h"
 
 #include "world/Audio.h" // keep last
 #include <utility>
@@ -128,6 +133,16 @@ int main() {
     PineappleHouse house({30.0f, GROUND_Y, 40.0f});
     for (const Box& b : house.solids()) camera.solids.push_back(b);
 
+    // ---------- crab restaurant (Fadi) ----------
+    const glm::vec3 crabPlace(30.0f, GROUND_Y, 80.0f);
+    restaurant::CrabRestaurant crab(crabPlace, -1.5708f);   // door faces the park
+    for (const Box& b : crab.solids()) camera.solids.push_back(b);
+
+    CrabStreet street;
+    Bots bots;
+    Rocket rocket({-20.0f, GROUND_Y, 58.0f});   // middle of the empty block
+    for (const Box& b : rocket.solids()) camera.solids.push_back(b);
+
     // ---------- gameplay state ----------
     bool eWasDown = false;
     bool houseOwnsE = false;
@@ -165,7 +180,7 @@ int main() {
         if (glfwGetKey(window, GLFW_KEY_ESCAPE) == GLFW_PRESS)
             glfwSetWindowShouldClose(window, true);
 
-        camera.update(window, dt, !sitting);
+        camera.update(window, dt, !sitting && !crab.seated());
 
         bool nDown = glfwGetKey(window, GLFW_KEY_N) == GLFW_PRESS;
         if (nDown && !nWasDown) night = 1.0f - night;
@@ -184,6 +199,13 @@ int main() {
 
         houses.update(dt, camera.position);
         for (const Box& b : houses.movers()) camera.movers.push_back(b);
+
+        crab.update(dt, camera.position);
+        rocket.update(dt);
+        bots.update(now, dt, camera.position, rocket.firing());
+        for (const Box& b : bots.solids()) camera.movers.push_back(b);
+        for (const Box& b : rocket.movers()) camera.movers.push_back(b);
+        for (const Box& b : crab.movers()) camera.movers.push_back(b);
 
         // ---------- pineapple house ----------
         if (sitting) house.dropHeld();
@@ -212,6 +234,8 @@ int main() {
         if (pressedF) {
             park.interact(camera.position);
             houses.interact(camera.position);
+            crab.interact(camera);
+            rocket.press(camera.position);
         }
         interactWasDown = interactDown;
 
@@ -341,6 +365,8 @@ int main() {
         audio.underwater = camera.position.y < SURFACE;
         audio.driving = sitting;
         audio.speed = subSpeed;
+        audio.launch = rocket.soundTime();
+        audio.splash = rocket.splashTime();
 
         // ---------- big ships roll gently ----------
         cargoPlace = glm::rotate(cargoPlace, 0.012f * std::sin(now * 0.7f), glm::vec3(1, 0, 0));
@@ -360,6 +386,7 @@ int main() {
         addSolids(shellSolids(shellPlace));
         addSolids(cargoSolids(cargoPlace));
         addSolids(galleonSolids(galleonPlace));
+        addSolids(street.solids(now));
 
         // ---------- screen ----------
         int width, height;
@@ -397,7 +424,11 @@ int main() {
         glm::vec3 lights[3] = {{-5.5f, 7.2f, 1.0f}, {5.5f, 7.2f, 1.0f}, subPos};
         shader.setArray("lightPos", lights, 3);
 
-        const auto& parkLights = park.lightPositions();
+        // the shader has one set of zone lights: use the zone we are closer to
+        bool nearCrab = glm::distance(camera.position, crabPlace) < 40.0f;
+        std::vector<glm::vec3> fire(12, glm::vec3(0, -1000, 0));   // unused lights: far away
+        fire[0] = fire[1] = rocket.flamePosition();                // the engines light the area
+        const auto& parkLights = rocket.firing() ? fire : nearCrab ? crab.lightPositions() : park.lightPositions();
         shader.setArray("parkLightPos", parkLights.data(), static_cast<int>(parkLights.size()));
 
         // ---------- submarine headlights ----------
@@ -465,14 +496,21 @@ int main() {
             park.drawSolid(shader);
             houses.draw(shader, cube, ball, cyl, sand, wood);
             house.drawSolid(shader);
+            crab.drawSolid(shader);
+            street.draw(shader, cube, cyl, now);
+            bots.draw(shader, cube, ball);
+            rocket.draw(shader, cube, cyl, ball, now);
 
             // transparent things
             jellyfish.draw(shader, ball, now);
             park.drawTransparent(shader);
+            crab.drawTransparent(shader);
             house.drawTransparent(shader, camera.position);
 
             if (night < 0.5f)
                 drawSun(shader, ball, camera.position);
+            else
+                drawMoon(shader, ball, camera.position);
 
             shader.set("alpha", 1.0f);
         };
@@ -611,6 +649,12 @@ int main() {
         glDepthMask(GL_TRUE);
 
         // ---------- finish frame ----------
+        if (rocket.canLaunch(camera.position)) {
+            int w, h;
+            glfwGetFramebufferSize(window, &w, &h);
+            screentext::draw("PRESS F TO LAUNCH", w, h);
+        }
+
         glfwSwapBuffers(window);
         glfwPollEvents();
     }
