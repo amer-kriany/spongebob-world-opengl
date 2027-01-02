@@ -20,9 +20,14 @@ namespace {
 Mesh makeShell() {
     const int around_ = 144, up = 56;
     std::vector<glm::vec3> out;
+    // The wall used to stop at kShellTop and left a round hole (radius ~3.5) in the roof.
+    // Continue the same ellipsoid up to its apex so the dome is closed.
+    // Rows are spaced by elevation angle, which keeps the top smooth.
+    const float bottom = std::asin(-kBellyY / kHalfHeight);   // floor, y = 0
+    const float apex = kPi * 0.5f;
     auto point = [&](int i, int j) {
-        const float y = kShellTop * j / up;
-        return around(2.0f * kPi * i / around_, shellRadius(y), y);
+        const float phi = bottom + (apex - bottom) * j / up;
+        return around(2.0f * kPi * i / around_, kRadius * std::cos(phi), kBellyY + kHalfHeight * std::sin(phi));
     };
     for (int i = 0; i < around_; ++i)
         for (int j = 0; j < up; ++j) quad(out, point(i, j), point(i, j + 1), point(i + 1, j), point(i + 1, j + 1));
