@@ -5,6 +5,7 @@
 #include "core/Camera.h"
 #include "core/Terrain.h"
 #include "core/Mesh.h"
+#include "core/ObjLoader.h"
 #include "core/Texture.h"
 #include "physics/Solids.h"
 #include "core/Shader.h"
@@ -25,6 +26,7 @@
 #include "world/Jellyfish.h"
 #include "world/Reflection.h"
 #include "world/Bubbles.h"
+#include "world/Manta.h"
 
 #include "amusement/AmusementPark.h"
 #include "world/Houses.h"
@@ -95,6 +97,7 @@ int main() {
     Mesh cube = makeCube();
     Mesh ball = makeSphere();
     Mesh cyl = makeCylinder();
+    Mesh starfish = loadObj(ROOT "assets/starfish.obj");
 
     Texture sand(Texture::SAND);
     Texture wood(Texture::WOOD);
@@ -110,6 +113,7 @@ int main() {
     Galleon galleon;
 
     Jellyfish jellyfish;
+    Manta manta;
 
     Reflection reflection;
     Reflection houseMirror;
@@ -483,6 +487,11 @@ int main() {
             dock.draw(shader, cube);
             shader.setInt("useTex", 0);
 
+            // starfish model on the dock
+            shader.set("model", placeAt({-1.0f, 2.25f, -0.6f}, 0.4f));
+            shader.set("color", glm::vec3(1.0f, 0.45f, 0.2f));
+            starfish.draw();
+
             // vehicles and harbor
             props.draw(shader, cube, ball, cyl, now, buoys.pos);
             if (!hideSubmarine)
@@ -499,6 +508,7 @@ int main() {
             crab.drawSolid(shader);
             street.draw(shader, cube, cyl, now);
             bots.draw(shader, cube, ball);
+            manta.draw(shader, cube, ball, now);
             rocket.draw(shader, cube, cyl, ball, now);
 
             // transparent things
